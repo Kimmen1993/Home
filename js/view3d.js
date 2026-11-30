@@ -7,11 +7,11 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import { S, home, emit, commit, snapToWall, findWall, makeItem, makeOpening, wallLen, roomAt, inPoly, proj, levelView, trackAt, panelS, curtainParts } from './store.js?v=1796071768';
-import { ITEMS, OPENINGS } from './catalog.js?v=1796071768';
-import { lightRGB, power } from './ljus.js?v=1796071768';
-import { furnKey, buildF, onTopElev } from './furnbridge.js?v=1796071768';
-import { insideSign } from './plan2d.js?v=1796071768';
+import { S, home, emit, commit, snapToWall, findWall, makeItem, makeOpening, wallLen, roomAt, inPoly, proj, levelView, trackAt, panelS, curtainParts } from './store.js?v=1796073077';
+import { ITEMS, OPENINGS } from './catalog.js?v=1796073077';
+import { lightRGB, power } from './ljus.js?v=1796073077';
+import { furnKey, buildF, onTopElev } from './furnbridge.js?v=1796073077';
+import { insideSign } from './plan2d.js?v=1796073077';
 
 export function createView(host, api) {
   const renderer = new THREE.WebGLRenderer({ antialias: true });
@@ -657,7 +657,7 @@ export function createView(host, api) {
     trims(h, w, g, L, H, ops, { P0, P1, N0, N1 });
   }
   // golvlister längs väggarna (inte i rum med kakel) och dörrfoder runt dörrarna – bara på sidor som vetter in mot ett rum
-  const trimM = () => M('#f4f4f2', { roughness: .5 });
+  const trimM = (c = '#f4f4f2') => M(c, { roughness: .5 });
   function trims(h, w, g, L, H, ops, ends) {
     const t2 = w.t / 2, ux = (w.b.x - w.a.x) / L, uy = (w.b.y - w.a.y) / L, nx = -uy, ny = ux;
     const roomAtSide = sg => { const off = t2 + .12; for (const f of [.2, .5, .8]) { const q = { x: w.a.x + ux * L * f + sg * nx * off, y: w.a.y + uy * L * f + sg * ny * off };
@@ -665,15 +665,16 @@ export function createView(host, api) {
     const doors = ops.filter(o => o.kind === 'door');
     for (const [sg, k] of [[1, 'P'], [-1, 'N']]) {
       const room = roomAtSide(sg); if (!room) continue; const z = sg * (t2 + .006);
+      const tc = room.trim === 'vagg' ? (w['color' + k] || w.color || '#eeebe5') : '#f4f4f2';   // foder och lister: vita, eller målade i väggens kulör
       // dörrfoder: 70 mm brett, 12 mm tjockt, runt öppningen
       for (const o of doors) { const fh = Math.min(o.h + .07, H), x0 = o.t - o.w / 2 - .035, x1 = o.t + o.w / 2 + .035;
-        B(g, .07, fh, .012, trimM(), x0, fh / 2, z); B(g, .07, fh, .012, trimM(), x1, fh / 2, z);
-        if (H >= o.h + .07) B(g, o.w + .14, .07, .012, trimM(), o.t, o.h + .035, z); }
+        B(g, .07, fh, .012, trimM(tc), x0, fh / 2, z); B(g, .07, fh, .012, trimM(tc), x1, fh / 2, z);
+        if (H >= o.h + .07) B(g, o.w + .14, .07, .012, trimM(tc), o.t, o.h + .035, z); }
       // golvlist: 56 mm hög, 12 mm tjock, från hörn till hörn men inte över dörrarna
       if (w['mat' + k] === 'kakel' || room.style === 'kakel') continue;
       let segs = [[ends[k + '0'] ?? 0, ends[k + '1'] ?? L]];
       for (const o of doors) { const a = o.t - o.w / 2 - .07, b = o.t + o.w / 2 + .07; segs = segs.flatMap(([s, e]) => b <= s || a >= e ? [[s, e]] : [[s, a], [b, e]].filter(([p, q]) => q - p > .02)); }
-      for (const [s, e] of segs) { const m = B(g, e - s, .056, .012, trimM(), (s + e) / 2, .028, z); m.castShadow = false; }
+      for (const [s, e] of segs) { const m = B(g, e - s, .056, .012, trimM(tc), (s + e) / 2, .028, z); m.castShadow = false; }
     }
   }
   // Dörrhandtag som i lägenheten: rostfritt L-handtag på rund roset, liten roset under (innerdörrar).
@@ -696,7 +697,7 @@ export function createView(host, api) {
   }
   function buildOpening(h, w, o, g, H) {
     handleC = o.handleColor || null;
-    const t = w.t, fd = o.depth || t + .02, ref = { o }, s = o.t - o.w / 2, e = o.t + o.w / 2, top = o.sill + o.h, fm = M(o.color || '#ffffff', { roughness: .5 });
+    const t = w.t, fd = o.depth || t + .02, ref = { o }, s = o.t - o.w / 2, e = o.t + o.w / 2, top = o.sill + o.h; let fm = M(o.color || '#ffffff', { roughness: .5 });
     const pickIt = m => { m.traverse(x => x.userData.pick = { type: 'opening', id: o.id }); return m; };
     if (top > H + .01 && o.kind !== 'hole') { /* lågt snitt: visa bara den nedre delen */ }
     const vis = Math.min(top, H);
@@ -739,6 +740,10 @@ export function createView(host, api) {
       }
     } else if (o.kind === 'door') {
       const f = .06, fz = fd;
+      { // dörrkarmen målas som fodren när ett rum bredvid har foder och lister i väggens kulör (dörrbladet behåller sin färg)
+        const L = wallLen(w), ux = (w.b.x - w.a.x) / L, uy = (w.b.y - w.a.y) / L, c = { x: w.a.x + ux * o.t, y: w.a.y + uy * o.t };
+        for (const [sg, k] of [[1, 'P'], [-1, 'N']]) { const q = { x: c.x - uy * sg * (w.t / 2 + .15), y: c.y + ux * sg * (w.t / 2 + .15) }, r = h.rooms.find(r => !r.outdoor && !r.hidden && inPoly(q, r.pts));
+          if (r?.trim === 'vagg') { fm = M(w['color' + k] || w.color || '#eeebe5', { roughness: .5 }); break; } } }
       pickIt(B(g, f, Math.min(o.h, H), fz, fm, s + f / 2, Math.min(o.h, H) / 2, 0)); pickIt(B(g, f, Math.min(o.h, H), fz, fm, e - f / 2, Math.min(o.h, H) / 2, 0));
       if (o.h <= H) pickIt(B(g, o.w, f, fz, fm, o.t, o.h - f / 2, 0));
       const lw = o.w - f * 2, lh = Math.min(o.h - f - .01, H - .01), hingeX = o.hinge === 'L' ? s + f : e - f, dir = o.hinge === 'L' ? 1 : -1;
