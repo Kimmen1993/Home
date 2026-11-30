@@ -265,3 +265,5 @@ input[type=range]{padding:0;accent-color:var(--acc);border:0;background:none}
 /* gå runt: liten karta nere till höger i 3D */
 .minikarta{position:absolute;right:12px;bottom:12px;width:220px;height:220px;border-radius:12px;border:1px solid rgba(255,255,255,.15);z-index:5;cursor:crosshair;box-shadow:0 6px 20px rgba(0,0,0,.4)}
 #pane3d .minikarta[hidden]{display:none}
+.platser{position:absolute;right:12px;bottom:242px;width:220px;z-index:5;padding:8px 10px;border-radius:10px;border:1px solid rgba(255,255,255,.15);background:rgba(20,22,20,.85);color:#fff;font:inherit;font-size:13px;cursor:pointer}
+#pane3d .platser[hidden]{display:none}

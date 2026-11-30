@@ -7,11 +7,11 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import { S, home, emit, commit, snapToWall, findWall, makeItem, makeOpening, wallLen, roomAt, inPoly, proj, levelView, trackAt, panelS, curtainParts } from './store.js?v=1796063283';
-import { ITEMS, OPENINGS } from './catalog.js?v=1796063283';
-import { lightRGB, power } from './ljus.js?v=1796063283';
-import { furnKey, buildF, onTopElev } from './furnbridge.js?v=1796063283';
-import { insideSign } from './plan2d.js?v=1796063283';
+import { S, home, emit, commit, snapToWall, findWall, makeItem, makeOpening, wallLen, roomAt, inPoly, proj, levelView, trackAt, panelS, curtainParts } from './store.js?v=1796071768';
+import { ITEMS, OPENINGS } from './catalog.js?v=1796071768';
+import { lightRGB, power } from './ljus.js?v=1796071768';
+import { furnKey, buildF, onTopElev } from './furnbridge.js?v=1796071768';
+import { insideSign } from './plan2d.js?v=1796071768';
 
 export function createView(host, api) {
   const renderer = new THREE.WebGLRenderer({ antialias: true });
@@ -676,6 +676,24 @@ export function createView(host, api) {
       for (const [s, e] of segs) { const m = B(g, e - s, .056, .012, trimM(), (s + e) / 2, .028, z); m.castShadow = false; }
     }
   }
+  // Dörrhandtag som i lägenheten: rostfritt L-handtag på rund roset, liten roset under (innerdörrar).
+  // Ytterdörren: smal långskylt med handtag och cylinder, runt vred ovanför på insidan och titthål.
+  function doorHardware(pv, o, dir, lw, lh, inSg) {
+    const sm = handleC ? metalM() : M('#c3c6c9', { metalness: .9, roughness: .25 }), hx = dir * (lw - .065), Y = 1.0, front = o.key === 'ytterdorr' || /ytterd/i.test(o.name || '');
+    const disc = (r, t, x, y, z, sz, m = sm) => { const c = C(pv, r, r, t, m, 0, 0, 0, 28); c.rotation.x = Math.PI / 2; c.position.set(x, y, z + sz * t / 2); return c; };
+    for (const sz of [1, -1]) { const f = sz * (o.glass ? .025 : .02);   // dörrbladets två sidor
+      if (front) { B(pv, .042, .25, .008, sm, hx, Y - .06, f + sz * .004);   // långskylt
+        disc(.011, .004, hx, Y - .14, f + sz * .008, sz, M('#8d9196', { metalness: .9, roughness: .35 }));   // cylinder
+        if (sz === inSg) { disc(.024, .008, hx, Y + .27, f, sz); const k = C(pv, .009, .009, .03, sm, 0, 0, 0, 16); k.rotation.x = Math.PI / 2; k.position.set(hx, Y + .27, f + sz * .023);   // vred
+          const kb = new THREE.Mesh(new THREE.SphereGeometry(.019, 20, 14), sm); kb.scale.z = .7; kb.position.set(hx, Y + .27, f + sz * .042); pv.add(kb); } }
+      else { disc(.026, .008, hx, Y, f, sz); disc(.021, .006, hx, Y - .075, f, sz);   // roset och liten roset under
+        B(pv, .003, .012, .002, M('#55595e', { metalness: .6, roughness: .5 }), hx, Y - .075, f + sz * .0065); }
+      const z0 = f + sz * (front ? .012 : .008), neck = C(pv, .0095, .0095, .055, sm, 0, 0, 0, 18); neck.rotation.x = Math.PI / 2; neck.position.set(hx, Y, z0 + sz * .0275);   // handtagets hals ut från dörren
+      const L = .13, lev = C(pv, .0095, .0095, L, sm, 0, 0, 0, 18); lev.rotation.z = Math.PI / 2; lev.position.set(hx - dir * L / 2, Y, z0 + sz * .055);   // själva handtaget, mot gångjärnssidan
+      const elbow = new THREE.Mesh(new THREE.SphereGeometry(.0095, 16, 12), sm); elbow.position.set(hx, Y, z0 + sz * .055); pv.add(elbow);
+      const tip = new THREE.Mesh(new THREE.SphereGeometry(.0095, 16, 12), sm); tip.position.set(hx - dir * L, Y, z0 + sz * .055); pv.add(tip); }
+    if (front) { disc(.009, .004, dir * lw / 2, 1.55, .02, 1, sm); disc(.009, .004, dir * lw / 2, 1.55, -.02, -1, sm); }   // titthål
+  }
   function buildOpening(h, w, o, g, H) {
     handleC = o.handleColor || null;
     const t = w.t, fd = o.depth || t + .02, ref = { o }, s = o.t - o.w / 2, e = o.t + o.w / 2, top = o.sill + o.h, fm = M(o.color || '#ffffff', { roughness: .5 });
@@ -734,7 +752,7 @@ export function createView(host, api) {
         if (o.blind && o.blind !== 'none') makeBlind(pivot, o, ref, lw - st * 2, lh - top - bot, x0, .01 + lh - top, insideSign(h, w, o) * .045); }
       else { leaf = B(pivot, lw, lh, .04, o.mat === 'tra' ? floorMat('panel', o.color) : M(o.color, { roughness: .45 }), dir * lw / 2, .01 + lh / 2, 0);
         if (o.mat === 'tra') { const uv = leaf.geometry.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * lw, uv.getY(i) * lh); uv.needsUpdate = true; } }
-      B(pivot, .12, .02, .05, metalM(), dir * (lw - .08), 1.0, .04); B(pivot, .12, .02, .05, metalM(), dir * (lw - .08), 1.0, -.04);
+      doorHardware(pivot, o, dir, lw, lh, insideSign(h, w, o));
       pickIt(pivot); if (ref.blindG) ref.blindG.traverse(q => q.userData.pick = { type: 'blind', id: o.id }); ref.pivot = pivot; ref.sign = -dir * o.swing; ref.leaf = leaf;
     } else if (o.kind === 'garage') {
       const f = .08; pickIt(B(g, f, Math.min(o.h, H), t + .02, fm, s + f / 2, Math.min(o.h, H) / 2, 0)); pickIt(B(g, f, Math.min(o.h, H), t + .02, fm, e - f / 2, Math.min(o.h, H) / 2, 0));
@@ -985,6 +1003,7 @@ export function createView(host, api) {
     down = null; const p = pickAt(e);
     if (W.on && (!p || p.type === 'room' || p.type === 'ground')) { walkTo(e); return; }   // gå runt: klick på golvet = gå dit
     if (W.on && p?.type === 'item' && home().items.find(i => i.id === p.id)?.type === 'tvlucka') { api.device(p); return; }   // gå runt: klick på tv-luckan = fäll upp/ned
+    if (W.on && p?.type === 'item') { const it = home().items.find(i => i.id === p.id); if (seatOf(it) && sitAt(it, { x: p.point.x, y: p.point.z })) return; }   // gå runt: klick på soffa, stol eller säng = sätt dig/lägg dig där
     if (S.mode === 'styr') { if (p) api.device(p); return; }
     if (p?.lv && p.lv !== S.level && p.type !== 'ground') { S.level = p.lv; S.sel = { type: p.type, id: p.id }; api.levelChanged?.(); return; }
     if (S.placing) { placeAt(e, p); return; }
@@ -1003,8 +1022,23 @@ export function createView(host, api) {
 
   // ---------- gå runt (🧍 Gå in) ----------
   // W A S D eller pilarna = gå, dra med musen = titta, Shift = snabbare, klicka på golvet eller kartan = gå dit. Väggar stoppar, dörrar går att gå igenom.
-  const W = { on: false, yaw: 0, pitch: -.05, x: 0, y: 0, keys: new Set(), goal: null, path: null, look: null, map: null };
+  const W = { on: false, yaw: 0, pitch: -.05, x: 0, y: 0, keys: new Set(), goal: null, path: null, look: null, map: null, eye: 1.6, eyeT: 1.6, seat: null };
   const EYE = 1.6, BODY = .22;
+  // platser man kan sitta eller ligga på: ögonhöjd, hur långt från ryggen man sitter, ligga = huvudet mot gaveln och blicken mot fotänden/taket
+  const SEATS = { soffa: { eye: 1.1, in: .42, verb: 'Sätt dig i' }, utesoffa: { eye: 1.1, in: .42, verb: 'Sätt dig i' }, fatolj: { eye: 1.1, in: .4, verb: 'Sätt dig i' },
+    stol: { eye: 1.2, in: .3, verb: 'Sätt dig på' }, barstol: { eye: 1.5, in: .2, verb: 'Sätt dig på' }, solstol: { eye: .85, in: .5, verb: 'Lägg dig i', pitch: .15 },
+    tvbank: { eye: 1.15, in: .2, verb: 'Sätt dig på', bench: 1 }, sang: { eye: .78, in: .32, verb: 'Lägg dig i', pitch: .55, lie: 1 }, sang90: { eye: .78, in: .32, verb: 'Lägg dig i', pitch: .55, lie: 1 } };
+  const seatOf = it => it && SEATS[it.type] && !(it.type === 'tvbank' && !(it.o?.dyna || it.o?.front === 'skobank')) ? SEATS[it.type] : null;   // en tv-bänk räknas bara om den har dyna eller är skobänk
+  // sätt dig/lägg dig: på det ställe av möbeln där man klickade (annars mitt på), vänd åt möbelns framsida
+  function sitAt(it, pt) { const S0 = seatOf(it); if (!S0) return false; const a = (it.rot || 0) * Math.PI / 180, c = Math.cos(a), s = Math.sin(a);
+    let lx = 0, ly = -it.d / 2 + S0.in; if (pt) { const dx = pt.x - it.x, dy = pt.y - it.y; lx = dx * c + dy * s; const cly = -dx * s + dy * c; if (it.d > 1.25 && !S0.lie) ly = Math.max(ly, Math.min(it.d / 2 - .35, cly)); }
+    if (S0.lie && it.w > 1.2) lx = (pt && lx < 0 ? -1 : 1) * it.w / 4;   // dubbelsäng: på ena sidan, inte mitt emellan kuddarna
+    lx = Math.max(-it.w / 2 + Math.min(.3, it.w / 2), Math.min(it.w / 2 - Math.min(.3, it.w / 2), lx));
+    const x = it.x + lx * c - ly * s, y = it.y + lx * s + ly * c;
+    if (!W.on) startWalk(x, y, Math.PI - a); Object.assign(W, { x, y, yaw: Math.PI - a, pitch: -.12 + (S0.pitch || 0), goal: null, path: null, eyeT: (it.elev || 0) + S0.eye, seat: it.id });
+    api.toast?.(`${S0.lie ? '🛏' : '🪑'} ${S0.verb}: ${it.name || ITEMS[it.type].name} · gå med W A S D för att resa dig · Q/E = sänk/höj`); return true; }
+  function seatList() { const h = home(), L = h.items.filter(seatOf).map(it => ({ id: it.id, base: `${seatOf(it).lie ? '🛏' : '🪑'} ${it.name || ITEMS[it.type].name}${roomAt(h, it) ? ' – ' + roomAt(h, it).name : ''}` })), n = {}, c = {};
+    L.forEach(x => n[x.base] = (n[x.base] || 0) + 1); return L.map(x => ({ id: x.id, name: n[x.base] > 1 ? `${x.base} (${c[x.base] = (c[x.base] || 0) + 1})` : x.base })); }   // likadana stolar får nummer
   const mini = document.createElement('canvas'); mini.className = 'minikarta'; mini.width = 220; mini.height = 220; mini.hidden = true; mini.title = 'Klicka för att gå dit'; host.appendChild(mini);
   const angDiff = (a, b) => ((a - b + Math.PI) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI) - Math.PI;
   function blocked(x, y) { const h = home();
@@ -1029,20 +1063,24 @@ export function createView(host, api) {
   function simplify(p) { const out = [p[0]]; let i = 0; while (i < p.length - 1) { let j = p.length - 1; while (j > i + 1 && !clearLine(p[i], p[j])) j--; out.push(p[j]); i = j; } return out; }
   function goTo(pt) { const r = route({ x: W.x, y: W.y }, pt); if (!r) { api.toast?.('Dit går det inte att gå'); W.path = null; W.goal = null; return; } W.path = r; W.goal = r[0] || null; }
   function startWalk(x, y, yaw) { if (blocked(x, y)) { let best = null; for (let r = .1; r < 1.5 && !best; r += .1) for (let a = 0; a < 6.28; a += .4) { const q = { x: x + Math.cos(a) * r, y: y + Math.sin(a) * r }; if (!blocked(q.x, q.y)) { best = q; break; } } if (best) ({ x, y } = best); }
-    Object.assign(W, { on: true, x, y, yaw, pitch: -.05, goal: null, look: null }); W.keys.clear(); cam.fov = 70; cam.updateProjectionMatrix(); controls.enabled = false; mini.hidden = false; miniT = 0; }
-  function stopWalk() { if (!W.on) return; W.on = false; W.keys.clear(); W.goal = null; controls.enabled = true; mini.hidden = true; }
+    Object.assign(W, { on: true, x, y, yaw, pitch: -.05, goal: null, look: null, eye: EYE, eyeT: EYE, seat: null }); W.keys.clear(); cam.fov = 70; cam.updateProjectionMatrix(); controls.enabled = false; mini.hidden = false; miniT = 0; seatsUI(); }
+  function stopWalk() { if (!W.on) return; W.on = false; W.keys.clear(); W.goal = null; controls.enabled = true; mini.hidden = true; seatSel.hidden = true; }
   function walkStep(dt) {
     controls.enabled = false; const k = W.keys, sp = (k.has('shift') ? 3.2 : 1.4) * Math.min(dt, .05); let f = 0, s = 0, mx = 0, mz = 0;
     if (k.has('w') || k.has('arrowup')) f += 1; if (k.has('s') || k.has('arrowdown')) f -= 1; if (k.has('a')) s -= 1; if (k.has('d')) s += 1;
     if (k.has('arrowleft')) W.yaw += 1.8 * Math.min(dt, .05); if (k.has('arrowright')) W.yaw -= 1.8 * Math.min(dt, .05);
+    const ceil = (home().ceiling || 2.5) - .12, dy = (k.has('e') ? 1 : 0) - (k.has('q') ? 1 : 0);   // Q/E = sänk/höj ögonhöjden
+    if (dy) { W.eyeT = Math.max(.25, Math.min(ceil, W.eyeT + dy * .9 * Math.min(dt, .05))); }
+    if ((f || s || W.goal) && W.seat) { W.seat = null; W.eyeT = EYE; }   // går man reser man sig
+    W.eye += (W.eyeT - W.eye) * Math.min(1, dt * 6);
     if (f || s) { W.goal = null; W.path = null; mx = -Math.sin(W.yaw) * f + Math.cos(W.yaw) * s; mz = -Math.cos(W.yaw) * f - Math.sin(W.yaw) * s; const n = Math.hypot(mx, mz); mx = mx / n * sp; mz = mz / n * sp; }
     else if (W.goal) { const dx = W.goal.x - W.x, dz = W.goal.y - W.y, d = Math.hypot(dx, dz);
       if (d < .05) { W.path?.shift(); W.goal = W.path?.[0] || null; } else { const v = Math.min(d, (k.has('shift') ? 3.2 : 2) * Math.min(dt, .05)); mx = dx / d * v; mz = dz / d * v; W.yaw += angDiff(Math.atan2(-dx, -dz), W.yaw) * Math.min(1, dt * 5); } }
     if (mx || mz) { if (blocked(W.x, W.y) || !blocked(W.x + mx, W.y + mz)) { W.x += mx; W.y += mz; }   // står man redan för nära en vägg får man gå därifrån
       else if (!blocked(W.x + mx, W.y)) W.x += mx; else if (!blocked(W.x, W.y + mz)) W.y += mz; else W.goal = null; }
     W.pitch = Math.max(-1.2, Math.min(1.2, W.pitch));
-    const z = home().__level.z || 0; cam.position.set(W.x, z + EYE, W.y); cam.rotation.set(W.pitch, W.yaw, 0, 'YXZ');
-    controls.target.set(W.x - Math.sin(W.yaw), z + EYE + Math.sin(W.pitch), W.y - Math.cos(W.yaw));
+    const z = home().__level.z || 0; cam.position.set(W.x, z + W.eye, W.y); cam.rotation.set(W.pitch, W.yaw, 0, 'YXZ');
+    controls.target.set(W.x - Math.sin(W.yaw), z + W.eye + Math.sin(W.pitch), W.y - Math.cos(W.yaw));
     drawMini();
   }
   let miniT = 0;
@@ -1066,7 +1104,14 @@ export function createView(host, api) {
   renderer.domElement.addEventListener('pointerdown', e => { if (W.on && e.button === 0 && !drag && !V.drag) W.look = { x: e.clientX, y: e.clientY }; });
   window.addEventListener('pointermove', e => { if (!W.look) return; W.yaw += (e.clientX - W.look.x) * .0045; W.pitch += (e.clientY - W.look.y) * .0045; W.look = { x: e.clientX, y: e.clientY }; });
   window.addEventListener('pointerup', () => { W.look = null; });
-  const WALKKEYS = new Set(['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright', 'shift']);
+  const WALKKEYS = new Set(['w', 'a', 's', 'd', 'q', 'e', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright', 'shift']);
+  // mushjulet höjer och sänker också när man går runt
+  renderer.domElement.addEventListener('wheel', e => { if (!W.on) return; e.preventDefault(); W.eyeT = Math.max(.25, Math.min((home().ceiling || 2.5) - .12, W.eyeT - Math.sign(e.deltaY) * .08)); }, { passive: false });
+  // fasta platser: lista över soffor, stolar och sängar att hoppa till
+  const seatSel = document.createElement('select'); seatSel.className = 'platser'; seatSel.hidden = true; seatSel.title = 'Sätt dig eller lägg dig någonstans'; host.appendChild(seatSel);
+  function seatsUI() { const L = seatList(); seatSel.innerHTML = '<option value="">🪑 Sätt dig / lägg dig …</option><option value="_sta">🧍 Stå upp</option>' + L.map(x => `<option value="${x.id}">${x.name.replace(/</g, '&lt;')}</option>`).join(''); seatSel.value = ''; seatSel.hidden = !L.length; }
+  seatSel.addEventListener('change', () => { const v = seatSel.value; seatSel.value = ''; seatSel.blur(); if (v === '_sta') { W.seat = null; W.eyeT = EYE; W.pitch = -.05; return; } const it = home().items.find(i => i.id === v); if (it) sitAt(it, null); });
+  seatSel.addEventListener('pointerdown', e => e.stopPropagation());
   window.addEventListener('keydown', e => { if (!W.on || e.target.matches?.('input,textarea,select') || e.metaKey || e.ctrlKey) return; const k = e.key.toLowerCase();
     if (WALKKEYS.has(k)) { W.keys.add(k); if (k !== 'shift') { e.preventDefault(); e.stopImmediatePropagation(); } } });
   window.addEventListener('keyup', e => { W.keys.delete(e.key.toLowerCase()); if (e.key === 'Shift') W.keys.delete('shift'); });

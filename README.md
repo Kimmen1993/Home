@@ -18,6 +18,8 @@ Klicka på ett rum och sedan på **🧍 Gå in** uppe till höger. Du står då 
 - **Dra med musen** = titta runt.
 - **Klicka på golvet** eller på den lilla **kartan** nere till höger = gå dit. Vägen hittas själv, genom dörrarna.
 - Väggar stoppar dig, dörrar går att gå igenom. Möbler går du igenom.
+- **Q** och **E** eller **mushjulet** = sänk och höj ögonhöjden (t.ex. för att se som ett barn eller titta över skåpen).
+- **Klicka på en soffa, stol, fåtölj, bänk eller säng** = sätt dig eller lägg dig där. Listan **🪑 Sätt dig / lägg dig** ovanför kartan hoppar direkt till en plats. Gå med W A S D för att resa dig.
 - **Esc** eller **🚪 Gå ut** = tillbaka.
 
 Gå runt fungerar även när ett alternativ visas. Det är gjort för datorn, inte för mobilen.

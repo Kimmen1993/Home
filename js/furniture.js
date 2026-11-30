@@ -4,8 +4,8 @@ import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { mergeVertices, mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { Reflector } from 'three/addons/objects/Reflector.js';
-import { PARTS as BPARTS, frontOf } from './bygg.js?v=1796063283';
-import { makeMat, worldUV, MATS } from './materials.js?v=1796063283';
+import { PARTS as BPARTS, frontOf } from './bygg.js?v=1796071768';
+import { makeMat, worldUV, MATS } from './materials.js?v=1796071768';
 
 // ---------- byggklossar ----------
 let G = null;   // gruppen som byggs just nu
@@ -881,15 +881,17 @@ function rug(it, o, M) {
   const W = it.w, D = o.form === 'rund' ? W : it.d, t = it.m.matta?.mat === 'ryamatta' ? .03 : .012;
   const base = it.m.matta?.color || MATS[it.m.matta?.mat || 'ull'].color, c2 = o.farg2 || '#6b5a48', k = [o.monster, base, c2, W.toFixed(2), D.toFixed(2)].join();
   let tex = rugCache.get(k);
-  if (!tex) { const cv = document.createElement('canvas'); cv.width = 512; cv.height = Math.round(512 * D / W); const g = cv.getContext('2d'), w = cv.width, h = cv.height;
+  if (!tex) { const cv = document.createElement('canvas'); cv.width = o.monster === 'ribb' ? 1024 : 512; cv.height = Math.round(cv.width * D / W); const g = cv.getContext('2d'), w = cv.width, h = cv.height;
     g.fillStyle = base; g.fillRect(0, 0, w, h); g.fillStyle = c2; g.strokeStyle = c2;
     if (o.monster === 'kant') { g.lineWidth = w * .035; g.strokeRect(w * .06, h * .06 * W / D, w * .88, h - h * .12 * W / D); }
     if (o.monster === 'rand') for (let i = 0; i < 9; i++) if (i % 2) g.fillRect(0, i * h / 9, w, h / 9);
+    if (o.monster === 'ribb') { const n = Math.round(D / .012); for (let i = 0; i < n; i++) { g.globalAlpha = i % 2 ? .9 : .25; g.fillRect(0, i * h / n, w, h / n * .55); } g.globalAlpha = 1; }   // entrématta: fina räfflor tvärs över, ca 12 mm
     if (o.monster === 'ruta') { const s = w / 8; for (let i = 0; i < 8; i++) for (let j = 0; j < h / s; j++) if ((i + j) % 2) g.fillRect(i * s, j * s, s, s); }
     if (o.monster === 'berber') { g.lineWidth = w * .008; for (let i = 0; i < 6; i++) { const y = (i + .5) * h / 6; g.beginPath(); for (let x = 0; x <= w; x += w / 10) g.lineTo(x, y + (x / (w / 10) % 2 ? -1 : 1) * h / 30); g.stroke(); } }
     tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; rugCache.set(k, tex); }
   const src = makeMat(it.m.matta?.mat || 'ull', '#ffffff'), mat = src.clone(); mat.map = tex; mat.color.set('#ffffff');
-  if (src.bumpMap) { mat.bumpMap = src.bumpMap.clone(); mat.bumpMap.repeat.set(W / .3, D / .3); mat.bumpMap.needsUpdate = true; }
+  if (o.monster === 'ribb') { mat.bumpMap = tex; mat.bumpScale = 1.5; tex.anisotropy = 8; }   // räfflorna syns som relief
+  else if (src.bumpMap) { mat.bumpMap = src.bumpMap.clone(); mat.bumpMap.repeat.set(W / .3, D / .3); mat.bumpMap.needsUpdate = true; }
   let geo; if (o.form === 'rund') { geo = new THREE.CylinderGeometry(W / 2, W / 2, t, 64); const uv = geo.attributes.uv, p = geo.attributes.position; for (let i = 0; i < p.count; i++) uv.setXY(i, p.getX(i) / W + .5, p.getZ(i) / W + .5); }
   else geo = new RoundedBoxGeometry(W, t, D, 2, t / 2.2);
   if (o.form !== 'rund') { const uv = geo.attributes.uv, p = geo.attributes.position; for (let i = 0; i < p.count; i++) uv.setXY(i, p.getX(i) / W + .5, .5 - p.getZ(i) / D); }
@@ -1154,7 +1156,7 @@ export const FURN = {
     slots: [], build: tv, sync: (it, o) => { it.w = o.tum * .0254 * .872 + .02; it.h = o.tum * .0254 * .49 + (o.montering === 'vagg' ? o.hojd : .1); } },
   matta: { name: 'Matta', icon: '🟫', cat: 'vardag', w: 2.4, d: 1.7, h: .015, dims: { w: [.6, 4], d: [.6, 4] }, flat: 1,
     opts: [{ k: 'form', t: 'sel', label: 'Form', v: 'rekt', o: [['rekt', 'Rektangulär'], ['rund', 'Rund']] },
-      { k: 'monster', t: 'sel', label: 'Mönster', v: 'kant', o: [['enfargad', 'Enfärgad'], ['kant', 'Bård'], ['rand', 'Ränder'], ['ruta', 'Rutor'], ['berber', 'Berber']] },
+      { k: 'monster', t: 'sel', label: 'Mönster', v: 'kant', o: [['enfargad', 'Enfärgad'], ['kant', 'Bård'], ['rand', 'Ränder'], ['ribb', 'Räfflad (entrématta)'], ['ruta', 'Rutor'], ['berber', 'Berber']] },
       { k: 'farg2', t: 'color', label: 'Mönsterfärg', v: '#8a7a64', if: o => o.monster !== 'enfargad' }],
     slots: [['matta', 'Matta', 'matta', 'ull']], build: rug, sync: (it, o) => { if (o.form === 'rund') it.d = it.w; } },
   taklampa: { name: 'Taklampa', icon: '💡', cat: 'ljus', w: .4, d: .4, h: .7, fixed: 1, lamp: 1, ceil: 1,
