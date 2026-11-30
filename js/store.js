@@ -1,6 +1,6 @@
 // Datamodell, sparning, ångra och mallar.
-import { ITEMS, OPENINGS } from './catalog.js?v=1796043615';
-import { furnKey, ensureFurn, syncF } from './furnbridge.js?v=1796043615';
+import { ITEMS, OPENINGS } from './catalog.js?v=1796047252';
+import { furnKey, ensureFurn, syncF } from './furnbridge.js?v=1796047252';
 
 export const uid = () => Math.random().toString(36).slice(2, 10);
 const KEY = 'hemma.v1';
@@ -30,7 +30,74 @@ export function levelView(raw, L) {
   return new Proxy(raw, { get(t, k) { if (LEVEL_KEYS.has(k)) return L[k]; if (k === '__raw') return t; if (k === '__level') return L; return t[k]; },
     set(t, k, v) { if (LEVEL_KEYS.has(k)) L[k] = v; else t[k] = v; return true; } });
 }
-export const rawHome = () => S.homes.find(h => h.id === S.cur);
+// ---------- alternativ ----------
+// Ett hem har en bas (så som det är idag) och alternativ, t.ex. "Sovrum A". Ett alternativ sparar bara skillnaden mot basen:
+// raw.alts = [{ id, name, room, desc, by, levels: { [våningsid]: { set: { walls: {id: vägg}, openings, items, rooms }, del: { walls: [...], ... }, ceiling } } }]
+// När alternativ visas bygger home() en sammanslagen kopia. Ändringar man gör då sparas i alternativet, aldrig i basen.
+S.altSel = [];
+const ACOLLS = ['walls', 'openings', 'items', 'rooms'];
+const aclone = o => JSON.parse(JSON.stringify(o));
+const anear = (p, q) => p && q && Math.hypot(p.x - q.x, p.y - q.y) < .03;
+const sameSeg = (w, a, b) => (anear(w.a, a) && anear(w.b, b)) || (anear(w.a, b) && anear(w.b, a));
+let altCache = null;   // { homeId, key, base, obj, owner }
+export const baseHome = () => S.homes.find(h => h.id === S.cur);
+export const altList = () => baseHome()?.alts || [];
+export const activeAlts = () => S.altSel.map(id => altList().find(a => a.id === id)).filter(Boolean);
+function altLevel(copy, lid) { return copy.levels.find(l => l.id === lid) || copy.levels.find(l => l.z === 0) || copy.levels[0]; }
+function applyAlt(copy, alt, owner) {
+  for (const [lid, d] of Object.entries(alt.levels || {})) {
+    const L = altLevel(copy, lid), wmap = new Map(); if (!L) continue;
+    for (const del of d.del?.walls || []) { const w = L.walls.find(x => x.id === del.id) || L.walls.find(x => sameSeg(x, del.a, del.b)); if (w) L.walls.splice(L.walls.indexOf(w), 1); }
+    for (const o of Object.values(d.set?.walls || {})) { const n = aclone(o), from = n._from; delete n._from;
+      const w = L.walls.find(x => x.id === n.id) || (from && L.walls.find(x => sameSeg(x, from.a, from.b)));
+      if (w) { wmap.set(n.id, w.id); n.id = w.id; L.walls[L.walls.indexOf(w)] = n; } else L.walls.push(n);
+      owner.set('walls:' + n.id, alt.id); }
+    for (const c of ['openings', 'items', 'rooms']) {
+      for (const del of d.del?.[c] || []) { const id = del.id || del; const i = L[c].findIndex(x => x.id === id || (c === 'rooms' && del.name && x.name === del.name)); if (i >= 0) L[c].splice(i, 1); }
+      for (const o of Object.values(d.set?.[c] || {})) { const n = aclone(o), like = n._like; delete n._like; if (n.wall && wmap.has(n.wall)) n.wall = wmap.get(n.wall);
+        let i = L[c].findIndex(x => x.id === n.id || (c === 'rooms' && x.name === n.name && !L[c].some(y => y.id === n.id)));
+        if (i < 0 && like && c === 'items') i = L[c].findIndex(x => x.type === like && Math.hypot(x.x - n.x, x.y - n.y) < 2.5);   // samma sorts möbel i närheten, om id:t inte finns
+        if (i >= 0) { n.id = L[c][i].id; L[c][i] = n; } else L[c].push(n);
+        owner.set(c + ':' + n.id, alt.id); } }
+    for (const p of d.paint || []) {   // måla rummets väggar: { room, color, mat } – fungerar även om väggarna fått nya id
+      const r = L.rooms.find(x => x.name === p.room); if (!r) continue;
+      for (const w of L.walls) { if (w.virtual) continue; const dx = w.b.x - w.a.x, dy = w.b.y - w.a.y, len = Math.hypot(dx, dy) || 1, nx = -dy / len, ny = dx / len, off = (w.t || .1) / 2 + .12;
+        for (const [sg, k] of [[1, 'P'], [-1, 'N']]) for (const f of [.25, .5, .75]) { const q = { x: w.a.x + dx * f + sg * nx * off, y: w.a.y + dy * f + sg * ny * off };
+          if (inPoly(q, r.pts)) { if (p.color) w['color' + k] = p.color; if (p.mat) w['mat' + k] = p.mat; owner.set('walls:' + w.id, alt.id); break; } } } }
+    if (d.ceiling != null) L.ceiling = d.ceiling;
+    for (const [name, props] of Object.entries(d.roomProps || {})) { const r = L.rooms.find(x => x.name === name); if (r) { Object.assign(r, props); owner.set('rooms:' + r.id, alt.id); } }   // t.ex. golv och takfärg
+  }
+}
+function materialize(base) {
+  const alts = base.alts; const obj = aclone({ ...base, alts: undefined }); obj.alts = alts; ensureLevels(obj);
+  const owner = new Map(); for (const a of activeAlts()) applyAlt(obj, a, owner);
+  return { homeId: base.id, key: S.altSel.join(','), base, obj, owner };
+}
+export const rawHome = () => { const base = baseHome(); if (!base || !S.altSel.length) return base;
+  if (!altCache || altCache.homeId !== base.id || altCache.key !== S.altSel.join(',') || altCache.base !== base) altCache = materialize(base);
+  return altCache.obj; };
+// var ligger en sak? (för att veta vilket alternativ en ny ändring hör till)
+function spot(c, o, L) { if (c === 'items') return { x: o.x, y: o.y }; if (c === 'rooms') return o.pts?.[0];
+  const w = c === 'walls' ? o : L.walls.find(x => x.id === o.wall); return w && { x: (w.a.x + w.b.x) / 2, y: (w.a.y + w.b.y) / 2 }; }
+// ta in det som ändrats i den sammanslagna kopian i rätt alternativ
+export function captureAlts() {
+  if (!altCache || !S.altSel.length) return; const base = altCache.base, obj = altCache.obj, act = activeAlts(); if (!act.length || baseHome() !== base) return;
+  ensureLevels(base); const out = new Map(act.map(a => [a.id, {}]));
+  for (const O of obj.levels) { const B = base.levels.find(l => l.id === O.id); if (!B) continue;
+    for (const c of ACOLLS) { const bm = new Map(B[c].map(x => [x.id, x])), om = new Set(O[c].map(x => x.id));
+      const who = (o) => { const k = altCache.owner.get(c + ':' + o.id); if (k && out.has(k)) return k; const p = spot(c, o, O);
+        const hit = p && act.find(a => { const r = O.rooms.find(r => r.name === a.room); return r && inPoly(p, r.pts); }); const id = (hit || act[act.length - 1]).id; altCache.owner.set(c + ':' + o.id, id); return id; };
+      const put = (id, kind, v) => { const d = (out.get(id)[O.id] ||= { set: {}, del: {} }); if (kind === 'set') (d.set[c] ||= {})[v.id] = v; else (d.del[c] ||= []).push(v); };
+      for (const o of O[c]) { const b = bm.get(o.id); if (!b || JSON.stringify(b) !== JSON.stringify(o)) { const v = aclone(o); if (c === 'walls' && b) v._from = { a: b.a, b: b.b }; put(who(o), 'set', v); } }
+      for (const b of B[c]) if (!om.has(b.id)) put(who(b), 'del', c === 'walls' ? { id: b.id, a: b.a, b: b.b } : c === 'rooms' ? { id: b.id, name: b.name } : b.id); }
+    if (O.ceiling !== B.ceiling) { const id = act[act.length - 1].id; (out.get(id)[O.id] ||= { set: {}, del: {} }).ceiling = O.ceiling; } }
+  for (const a of act) a.levels = out.get(a.id);
+}
+// visa andra alternativ (tom lista = bara basen). Alternativ för samma rum ersätter varandra.
+export function showAlts(ids) { captureAlts(); S.altSel = ids.filter(id => altList().some(a => a.id === id)); altCache = null; S.sel = null; S.placing = null; clearHistory(); }
+export function toggleAlt(id) { const a = altList().find(x => x.id === id); if (!a) return;
+  if (S.altSel.includes(id)) return showAlts(S.altSel.filter(x => x !== id));
+  showAlts([...S.altSel.filter(x => altList().find(y => y.id === x)?.room !== a.room || !a.room), id]); }
 export function home() { const raw = rawHome(); if (!raw) return raw; ensureLevels(raw);
   const L = raw.levels.find(l => l.id === S.level) || raw.levels.find(l => l.z === 0) || raw.levels[0]; S.level = L.id; return levelView(raw, L); }
 export function addLevel(raw, kind) {
@@ -49,6 +116,7 @@ export function addLevel(raw, kind) {
 let lastSaved = '';
 export const saveHooks = [];   // t.ex. synken – körs efter varje lokal sparning
 export function save() {
+  try { captureAlts(); } catch (e) { console.error('alternativ', e); }
   const data = JSON.stringify({ homes: S.homes, cur: S.cur, ha: S.ha });
   try { const now = localStorage.getItem(KEY); if (lastSaved && now && now !== lastSaved && now !== data) window.toast?.('⚠️ Hemma är öppet i en annan flik som sparar över – stäng de andra flikarna');
     localStorage.setItem(KEY, data); lastSaved = data; }
@@ -336,7 +404,8 @@ export function commit() {
 }
 function replace(json) {
   const h = JSON.parse(json); const i = S.homes.findIndex(x => x.id === h.id); if (!h.levels) ensureLevels(h);
-  if (i >= 0) S.homes[i] = h; S.sel = null; emit('full');
+  if (S.altSel.length && altCache?.homeId === h.id) { h.alts = altCache.base.alts; altCache.obj = h; S.sel = null; emit('full'); return; }   // ångra inne i ett alternativ
+  if (i >= 0) { h.alts = S.homes[i].alts; S.homes[i] = h; } S.sel = null; emit('full');   // alternativen följer inte med ångra i basen
 }
 export function undo() { if (!undoStack.length) return; redoStack.push(JSON.stringify(home())); replace(undoStack.pop()); }
 export function redo() { if (!redoStack.length) return; undoStack.push(JSON.stringify(home())); replace(redoStack.pop()); }

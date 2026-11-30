@@ -42,6 +42,11 @@ main{display:flex;flex-direction:column;min-width:0;padding:12px 12px 12px}
 
 .toolbar{display:flex;gap:6px;margin-bottom:8px;flex-wrap:wrap}
 .toolbar:empty{display:none}
+.toolbar .alts{display:flex;align-items:center;gap:4px;flex-wrap:wrap}
+.toolbar .alts small{opacity:.6;font-size:11px;margin-right:2px}
+.toolbar .alt{border:1px solid var(--line,#333);background:transparent;color:inherit;border-radius:14px;padding:5px 11px;font-size:13px;cursor:pointer}
+.toolbar .alt.on{background:#ff7a2f;border-color:#ff7a2f;color:#fff;font-weight:600}
+.toolbar .alt.add{opacity:.75;padding:5px 8px}
 .tool{display:flex;flex-direction:column;align-items:center;justify-content:center;min-width:64px;height:54px;border-radius:10px;background:var(--side);border:1px solid var(--line);cursor:pointer;font-size:19px;padding:0 8px}
 .tool small{font-size:11px;color:var(--dim);margin-top:2px}
 .tool.on{border-color:var(--acc);background:rgba(255,122,47,.12)}

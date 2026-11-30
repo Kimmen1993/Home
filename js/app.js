@@ -1,23 +1,23 @@
 // Hemma – kopplar ihop ritning, 3D, panelerna och smarta hemmet.
-import { saveHooks, flushSave, syncFromStorage, STORAGE_KEY, rawHome, addLevel, levelView, S, home, emit, on, load, save, commit, undo, redo, clearHistory, template, uid, movePoint, wallLen, nameOf, polyArea, roomAt, inPoly, makeItem, wallGap, insidePoint, trackProj, trackLen, panelS, migrate, splitWalls, mergeWalls, cleanWalls, wallSides, rebuildRooms, touchRooms } from './store.js?v=1796043615';
-import { CATS, ITEMS, OPENINGS, PALETTE, FLOORS, WALLMATS, HOME_TYPES } from './catalog.js?v=1796043615';
-import { createPlan } from './plan2d.js?v=1796043615';
-import { createView } from './view3d.js?v=1796043615';
-import { createHA } from './ha.js?v=1796043615';
-import { createSync, cfgFromHash, linkFor } from './sync.js?v=1796043615';
-import { detectPlan } from './autoplan.js?v=1796043615';
-import { openFoto } from './foto.js?v=1796043615';
-import { FURN, ELFA_SYS, elfaSys } from './furniture.js?v=1796043615';
-import { furnKey, ensureFurn, syncF, furnObj } from './furnbridge.js?v=1796043615';
-import { furnPanelHtml, bindFurnPanel } from './furnpanel.js?v=1796043615';
-import { PRESETS, findPreset, FAMILIES } from './presets.js?v=1796043615';
-import { arrange, arrangeAll, groupKind, setChairs, CHAIRS } from './groups.js?v=1796043615';
-import { checkHome } from './check.js?v=1796043615';
-import { openTakStudio, takList } from './tak.js?v=1796043615';
-import { openByggStudio } from './byggstudio.js?v=1796043615';
-import { lt as ljusLt, lumen, ljusText, TYPER } from './ljus.js?v=1796043615';
-import { byggList } from './bygg.js?v=1796043615';
-import { openElfaStudio } from './elfastudio.js?v=1796043615';
+import { showAlts, toggleAlt, altList, activeAlts, baseHome, captureAlts, saveHooks, flushSave, syncFromStorage, STORAGE_KEY, rawHome, addLevel, levelView, S, home, emit, on, load, save, commit, undo, redo, clearHistory, template, uid, movePoint, wallLen, nameOf, polyArea, roomAt, inPoly, makeItem, wallGap, insidePoint, trackProj, trackLen, panelS, migrate, splitWalls, mergeWalls, cleanWalls, wallSides, rebuildRooms, touchRooms } from './store.js?v=1796047252';
+import { CATS, ITEMS, OPENINGS, PALETTE, FLOORS, WALLMATS, HOME_TYPES } from './catalog.js?v=1796047252';
+import { createPlan } from './plan2d.js?v=1796047252';
+import { createView } from './view3d.js?v=1796047252';
+import { createHA } from './ha.js?v=1796047252';
+import { createSync, cfgFromHash, linkFor } from './sync.js?v=1796047252';
+import { detectPlan } from './autoplan.js?v=1796047252';
+import { openFoto } from './foto.js?v=1796047252';
+import { FURN, ELFA_SYS, elfaSys } from './furniture.js?v=1796047252';
+import { furnKey, ensureFurn, syncF, furnObj } from './furnbridge.js?v=1796047252';
+import { furnPanelHtml, bindFurnPanel } from './furnpanel.js?v=1796047252';
+import { PRESETS, findPreset, FAMILIES } from './presets.js?v=1796047252';
+import { arrange, arrangeAll, groupKind, setChairs, CHAIRS } from './groups.js?v=1796047252';
+import { checkHome } from './check.js?v=1796047252';
+import { openTakStudio, takList } from './tak.js?v=1796047252';
+import { openByggStudio } from './byggstudio.js?v=1796047252';
+import { lt as ljusLt, lumen, ljusText, TYPER } from './ljus.js?v=1796047252';
+import { byggList } from './bygg.js?v=1796047252';
+import { openElfaStudio } from './elfastudio.js?v=1796047252';
 
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -88,8 +88,9 @@ $('#side').addEventListener('click', e => {
   else if (t.hasAttribute('data-export')) exportHome();
   else if (t.hasAttribute('data-import')) $('#fileJson').click();
 });
-function switchHome(id) { S.cur = id; S.level = null; S.sel = null; S.placing = null; clearHistory(); emit('full'); view.buildNow(); view.fitCam(); plan.fit(); }
+function switchHome(id) { if (S.altSel.length) showAlts([]); S.cur = id; S.level = null; S.sel = null; S.placing = null; clearHistory(); emit('full'); view.buildNow(); view.fitCam(); plan.fit(); }
 function setMode(m) {
+  if (m === 'styr' && S.altSel.length) showAlts([]);   // Styr visar alltid hemmet som det är idag
   S.inside = false; S.mode = m; S.sel = null; S.placing = null; S.tool = 'select'; plan.cancel();
   if (m === 'styr') { if (S.walls === 'hela') S.walls = 'halva'; S.day = false; } else { S.day = true; if (!S._seenBygg) S.view = innerWidth < 980 ? '2d' : 'split'; }
   S._seenBygg = S._seenBygg || m === 'bygg';
@@ -100,7 +101,7 @@ function setMode(m) {
 $('#homeName').addEventListener('change', e => { commit(); home().name = e.target.value.trim() || 'Mitt hem'; emit('full'); });
 function renderTop() {
   const h = home();
-  $('#crumb').textContent = `HEMMA / ${(HOME_TYPES[h.type]?.name || 'Hus').toUpperCase()} / ${S.mode === 'styr' ? 'STYR' : 'BYGG'}`;
+  $('#crumb').textContent = `HEMMA / ${(HOME_TYPES[h.type]?.name || 'Hus').toUpperCase()} / ${S.mode === 'styr' ? 'STYR' : 'BYGG'}${activeAlts().length ? ' / VISAR ' + activeAlts().map(a => a.name).join(' + ').toUpperCase() : ''}`;
   $('#homeName').value = h.name;
   $('#topRight').innerHTML = `
     ${S.mode === 'bygg' ? `<div class="seg">${[['2d', '📐 2D'], ['split', '◫ Båda'], ['3d', '🧊 3D']].map(([k, l]) => `<button data-view="${k}" class="${S.view === k ? 'on' : ''}">${l}</button>`).join('')}</div>` : ''}
@@ -135,11 +136,31 @@ function renderToolbar() {
     `<button class="tool add ${cur === 'add' ? 'on' : ''}" data-tool="add"><b>＋</b><small>Lägg till</small></button><span class="sep"></span>
     <button class="tool" data-undo title="Ångra (Ctrl+Z)">↶<small>Ångra</small></button><button class="tool" data-redo title="Gör om">↷<small>Gör om</small></button>
     <span class="moremenu"><button class="tool ${MORE.some(m => m[0] === cur) ? 'on' : ''}" data-moremenu>⋯<small>Mer</small></button>${S.moreOpen ? `<div class="menu">${MORE.map(([k, i, l]) => `<button data-tool="${k}">${i} ${l}</button>`).join('')}
-      <button data-snap>🧲 Rutnät ${S.snap === false ? 'av – klicka för på' : 'på – klicka för av'}</button></div>` : ''}</span>`;
+      <button data-snap>🧲 Rutnät ${S.snap === false ? 'av – klicka för på' : 'på – klicka för av'}</button></div>` : ''}</span>` + altBar();
 }
+// alternativ: Idag + ett knapp per alternativ. Alternativ för samma rum byter av varandra, olika rum kan visas samtidigt.
+function altBar() {
+  const L = altList(), on = S.altSel, one = activeAlts().length === 1 ? activeAlts()[0] : null;
+  return `<span class="sep"></span><span class="alts"><small>Visa</small><button class="alt ${on.length ? '' : 'on'}" data-alt="" title="Hemmet som det är idag">Idag</button>${L.map(a => `<button class="alt ${on.includes(a.id) ? 'on' : ''}" data-alt="${a.id}" title="${esc((a.room ? a.room + ' · ' : '') + (a.desc || ''))}">${esc(a.name)}</button>`).join('')}
+    <button class="alt add" data-altnew title="Nytt alternativ – det du ändrar sparas i det, inte i hemmet idag">＋ Nytt</button><button class="alt add" data-altfile title="Lägg till ett alternativ från en fil (t.ex. ett som Claude har gjort)">⬆ Från fil</button>
+    ${one ? `<button class="alt add" data-altren title="Byt namn">✏️</button><button class="alt add" data-altdel title="Ta bort alternativet">🗑</button>` : ''}</span>`;
+}
+function altChanged(msg) { emit('full'); view.buildNow(); renderAll(); if (msg) window.toast(msg); }
 $('#toolbar').addEventListener('click', e => {
   const t = e.target.closest('button'); if (!t) return;
   if ('moremenu' in t.dataset) { S.moreOpen = !S.moreOpen; renderToolbar(); return; }
+  if ('alt' in t.dataset) { if (!t.dataset.alt) { showAlts([]); return altChanged('Visar hemmet som det är idag'); }
+    toggleAlt(t.dataset.alt); return altChanged(activeAlts().length ? '👁 Visar ' + activeAlts().map(a => a.name).join(' + ') + ' · det du ändrar sparas i alternativet' : 'Visar hemmet som det är idag'); }
+  if ('altnew' in t.dataset) { const h = home(), selRoom = S.sel?.type === 'room' ? h.rooms.find(r => r.id === S.sel.id)?.name : '';
+    const room = prompt('Vilket rum gäller alternativet? (lämna tomt för hela hemmet)', selRoom || ''); if (room === null) return;
+    const base = baseHome(), n = (base.alts || []).filter(a => (a.room || '') === room.trim()).length;
+    const name = prompt('Namn på alternativet', (room.trim() || 'Hemmet') + ' ' + 'ABCDEFGH'[n]); if (!name) return;
+    const a = { id: uid(), name: name.trim(), room: room.trim(), desc: '', by: 'Kimm', levels: {} }; captureAlts(); (base.alts ||= []).push(a);
+    showAlts([...S.altSel.filter(x => altList().find(y => y.id === x)?.room !== a.room), a.id]); flushSave(); return altChanged(`➕ ${a.name} skapat – ändra nu, det sparas i alternativet`); }
+  if ('altfile' in t.dataset) { $('#fileJson').click(); return; }
+  if ('altren' in t.dataset) { const a = activeAlts()[0], n = prompt('Nytt namn', a.name); if (n) { a.name = n.trim(); flushSave(); renderAll(); } return; }
+  if ('altdel' in t.dataset) { const a = activeAlts()[0]; if (!confirm(`Ta bort alternativet "${a.name}"? Hemmet som det är idag påverkas inte.`)) return;
+    showAlts([]); const base = baseHome(); base.alts = base.alts.filter(x => x !== a); flushSave(); return altChanged(`🗑 ${a.name} borttaget`); }
   S.moreOpen = false;
   if (t.hasAttribute('data-snap')) { S.snap = S.snap === false; renderToolbar(); window.toast(S.snap ? '🧲 Fäster mot rutnät' : '✏️ Fri ritning – rita i vilken vinkel du vill'); return; }
   if (t.hasAttribute('data-undo')) return undo();
@@ -908,13 +929,19 @@ function areaDialog(nw, ng, nr, no = 0) {
 
 // ---------- filer ----------
 function exportHome() {
-  const h = home(), a = document.createElement('a');
+  flushSave(); const h = baseHome(), a = document.createElement('a');   // basen + alla alternativ
   a.href = URL.createObjectURL(new Blob([JSON.stringify(h, null, 1)], { type: 'application/json' }));
   a.download = h.name.replace(/[^\wåäöÅÄÖ -]/g, '') + '.hemma.json'; a.click();
 }
 $('#fileJson').addEventListener('change', async e => {
   const f = e.target.files[0]; e.target.value = ''; if (!f) return;
-  try { const h = JSON.parse(await f.text()); if (!h.levels && !(h.walls && h.items)) throw 0; h.id = uid(); migrate([h]); S.homes.push(h); switchHome(h.id); window.toast('Öppnade ' + h.name); }
+  try { const h = JSON.parse(await f.text());
+    if (h.type === 'hemma-alt') { const base = baseHome(); if (S.mode !== 'bygg') setMode('bygg'); captureAlts();   // ett alternativ läggs till i hemmet som är öppet
+      const old = (base.alts || []).find(a => a.name === h.name); if (old && !confirm(`"${h.name}" finns redan. Ersätta det?`)) return;
+      const a = { id: old?.id || uid(), name: h.name || 'Alternativ', room: h.room || '', desc: h.desc || '', by: h.by || 'Claude', levels: h.levels || {} };
+      if (old) base.alts[base.alts.indexOf(old)] = a; else (base.alts ||= []).push(a);
+      showAlts([...S.altSel.filter(x => x !== a.id && altList().find(y => y.id === x)?.room !== a.room), a.id]); flushSave(); return altChanged(`➕ ${a.name} tillagt – växla mellan Idag och ${a.name} uppe till vänster`); }
+    if (!h.levels && !(h.walls && h.items)) throw 0; h.id = uid(); migrate([h]); S.homes.push(h); switchHome(h.id); window.toast('Öppnade ' + h.name); }
   catch (err) { console.error('Öppna fil:', err); window.toast('Filen gick inte att läsa' + (err ? ' – ' + (err.message || err) : ' – inget hus i filen')); }
 });
 $('#fileImg').addEventListener('change', async e => {

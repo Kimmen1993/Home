@@ -10,6 +10,16 @@ Rita ditt hem i 2D och 3D – och styr det smarta hemmet från samma ställe.
 Kör: valfri statisk webbserver, t.ex. `python3 -m http.server` och öppna http://localhost:8000. Ingen byggprocess; Three.js laddas från CDN.
 Data sparas i webbläsaren (localStorage) och kan sparas/öppnas som fil.
 
+## Alternativ (t.ex. "Sovrum A")
+
+Hemmet har en **bas**, alltså hur det ser ut idag, och kan ha **alternativ** för att prova idéer. Ett alternativ sparar bara det som skiljer sig från basen. Om basen ändras följer alternativen med.
+
+- I Bygg-läget finns raden **Visa: Idag · Sovrum A · …** under verktygen. Klicka för att växla. Alternativ för samma rum byter av varandra, medan alternativ för olika rum (t.ex. Sovrum A och Kök B) kan visas samtidigt.
+- Allt du ändrar medan ett alternativ visas sparas i alternativet, aldrig i basen. Ångra fungerar som vanligt.
+- **＋ Nytt** skapar ett tomt alternativ för ett rum. **⬆ Från fil** lägger till ett alternativ som Claude har gjort (en `.hemma-alt.json`-fil). **✏️** byter namn och **🗑** tar bort det alternativ som visas.
+- Styr-läget visar alltid basen.
+- En alternativfil kan, utöver möbler och väggar, ange `paint` (måla ett rums alla väggsidor) och `roomProps` (golv och takfärg för ett rum). Då fungerar den även om väggarna har fått nya id.
+
 ## Synk mellan dina enheter
 
 Husen kan följa med mellan arbetsdatorn, hemdatorn och mobilen. De sparas som filen `hemma.json` i ett **privat** GitHub-repo som bara du kan läsa. Varje enhet har kvar en egen kopia i webbläsaren. Därför fungerar appen även utan nät och synkar när nätet kommer tillbaka. Varje sparning blir en version i repot, så det går att gå tillbaka till ett äldre läge.
