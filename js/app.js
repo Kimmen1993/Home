@@ -1,23 +1,23 @@
 // Hemma – kopplar ihop ritning, 3D, panelerna och smarta hemmet.
-import { showAlts, toggleAlt, altList, activeAlts, baseHome, captureAlts, saveHooks, flushSave, syncFromStorage, STORAGE_KEY, rawHome, addLevel, levelView, S, home, emit, on, load, save, commit, undo, redo, clearHistory, template, uid, movePoint, wallLen, nameOf, polyArea, roomAt, inPoly, makeItem, wallGap, insidePoint, trackProj, trackLen, panelS, migrate, splitWalls, mergeWalls, cleanWalls, wallSides, rebuildRooms, touchRooms } from './store.js?v=1796047252';
-import { CATS, ITEMS, OPENINGS, PALETTE, FLOORS, WALLMATS, HOME_TYPES } from './catalog.js?v=1796047252';
-import { createPlan } from './plan2d.js?v=1796047252';
-import { createView } from './view3d.js?v=1796047252';
-import { createHA } from './ha.js?v=1796047252';
-import { createSync, cfgFromHash, linkFor } from './sync.js?v=1796047252';
-import { detectPlan } from './autoplan.js?v=1796047252';
-import { openFoto } from './foto.js?v=1796047252';
-import { FURN, ELFA_SYS, elfaSys } from './furniture.js?v=1796047252';
-import { furnKey, ensureFurn, syncF, furnObj } from './furnbridge.js?v=1796047252';
-import { furnPanelHtml, bindFurnPanel } from './furnpanel.js?v=1796047252';
-import { PRESETS, findPreset, FAMILIES } from './presets.js?v=1796047252';
-import { arrange, arrangeAll, groupKind, setChairs, CHAIRS } from './groups.js?v=1796047252';
-import { checkHome } from './check.js?v=1796047252';
-import { openTakStudio, takList } from './tak.js?v=1796047252';
-import { openByggStudio } from './byggstudio.js?v=1796047252';
-import { lt as ljusLt, lumen, ljusText, TYPER } from './ljus.js?v=1796047252';
-import { byggList } from './bygg.js?v=1796047252';
-import { openElfaStudio } from './elfastudio.js?v=1796047252';
+import { showAlts, toggleAlt, altList, activeAlts, baseHome, captureAlts, saveHooks, flushSave, syncFromStorage, STORAGE_KEY, rawHome, addLevel, levelView, S, home, emit, on, load, save, commit, undo, redo, clearHistory, template, uid, movePoint, wallLen, nameOf, polyArea, roomAt, inPoly, makeItem, wallGap, insidePoint, trackProj, trackLen, panelS, migrate, splitWalls, mergeWalls, cleanWalls, wallSides, rebuildRooms, touchRooms } from './store.js?v=1796051928';
+import { CATS, ITEMS, OPENINGS, PALETTE, FLOORS, WALLMATS, HOME_TYPES } from './catalog.js?v=1796051928';
+import { createPlan } from './plan2d.js?v=1796051928';
+import { createView } from './view3d.js?v=1796051928';
+import { createHA } from './ha.js?v=1796051928';
+import { createSync, cfgFromHash, linkFor } from './sync.js?v=1796051928';
+import { detectPlan } from './autoplan.js?v=1796051928';
+import { openFoto } from './foto.js?v=1796051928';
+import { FURN, ELFA_SYS, elfaSys } from './furniture.js?v=1796051928';
+import { furnKey, ensureFurn, syncF, furnObj } from './furnbridge.js?v=1796051928';
+import { furnPanelHtml, bindFurnPanel } from './furnpanel.js?v=1796051928';
+import { PRESETS, findPreset, FAMILIES } from './presets.js?v=1796051928';
+import { arrange, arrangeAll, groupKind, setChairs, CHAIRS } from './groups.js?v=1796051928';
+import { checkHome } from './check.js?v=1796051928';
+import { openTakStudio, takList } from './tak.js?v=1796051928';
+import { openByggStudio } from './byggstudio.js?v=1796051928';
+import { lt as ljusLt, lumen, ljusText, TYPER } from './ljus.js?v=1796051928';
+import { byggList } from './bygg.js?v=1796051928';
+import { openElfaStudio } from './elfastudio.js?v=1796051928';
 
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -123,7 +123,7 @@ $('#topRight').addEventListener('click', e => {
   if (t.hasAttribute('data-eye') && S.inside) { goOut(); return; }
   if (t.hasAttribute('data-eye')) { const h = home(), r = (S.sel?.type === 'room' && h.rooms.find(x => x.id === S.sel.id)) || h.rooms.find(x => x.id === S.focus) || [...h.rooms].filter(x => !x.outdoor).sort((a, b) => polyArea(b.pts) - polyArea(a.pts))[0];
     if (!r) return window.toast('Rita ett rum först'); S.prev = { walls: S.walls, ceil: S.ceil }; S.walls = 'hela'; S.ceil = true; if (S.mode === 'bygg' && S.view === '2d') S.view = 'split'; S.inside = true; renderTop(); view.buildNow(); view.eye(r);
-    window.toast(`🧍 Du står i ${r.name} · dra = titta runt · högerklick-dra = gå · 🚪 Gå ut eller Esc = tillbaka`); }
+    window.toast(`🧍 Du står i ${r.name} · W A S D eller pilarna = gå · dra med musen = titta · Shift = snabbare · klicka på golvet eller kartan = gå dit · Esc = ut`); }
   if (t.hasAttribute('data-day')) { S.day = !S.day; renderTop(); view.build(); }
   if (t.hasAttribute('data-cam')) { goOut(); plan.fit(); }
 });

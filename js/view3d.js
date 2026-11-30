@@ -7,11 +7,11 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import { S, home, emit, commit, snapToWall, findWall, makeItem, makeOpening, wallLen, roomAt, inPoly, proj, levelView, trackAt, panelS, curtainParts } from './store.js?v=1796047252';
-import { ITEMS, OPENINGS } from './catalog.js?v=1796047252';
-import { lightRGB, power } from './ljus.js?v=1796047252';
-import { furnKey, buildF, onTopElev } from './furnbridge.js?v=1796047252';
-import { insideSign } from './plan2d.js?v=1796047252';
+import { S, home, emit, commit, snapToWall, findWall, makeItem, makeOpening, wallLen, roomAt, inPoly, proj, levelView, trackAt, panelS, curtainParts } from './store.js?v=1796051928';
+import { ITEMS, OPENINGS } from './catalog.js?v=1796051928';
+import { lightRGB, power } from './ljus.js?v=1796051928';
+import { furnKey, buildF, onTopElev } from './furnbridge.js?v=1796051928';
+import { insideSign } from './plan2d.js?v=1796051928';
 
 export function createView(host, api) {
   const renderer = new THREE.WebGLRenderer({ antialias: true });
@@ -655,7 +655,7 @@ export function createView(host, api) {
   }
   let bounds = { cx: 6, cy: 5, size: 12 }, focusB = null;
   const area = r => { let s = 0; r.pts.forEach((a, i) => { const b = r.pts[(i + 1) % r.pts.length]; s += a.x * b.y - b.x * a.y; }); return Math.abs(s / 2); };
-  function fitCam() { cam.fov = 36; cam.updateProjectionMatrix(); controls.minDistance = 2; controls.maxDistance = 90; const { cx, cy, size, z = 0 } = focusB || bounds; controls.target.set(cx, z, cy); const s = focusB ? size * 1.1 : Math.max(size, 10); cam.position.set(cx + s * .9, z + s * 1.15, cy + s * 1.3); controls.update(); }
+  function fitCam() { stopWalk(); cam.fov = 36; cam.updateProjectionMatrix(); controls.minDistance = 2; controls.maxDistance = 90; const { cx, cy, size, z = 0 } = focusB || bounds; controls.target.set(cx, z, cy); const s = focusB ? size * 1.1 : Math.max(size, 10); cam.position.set(cx + s * .9, z + s * 1.15, cy + s * 1.3); controls.update(); }
 
   function setLighting() {
     const day = S.day;
@@ -812,6 +812,7 @@ export function createView(host, api) {
     if (!down || e.target !== renderer.domElement) { down = null; return; }
     if (Math.hypot(e.clientX - down.x, e.clientY - down.y) > 5) { down = null; return; }
     down = null; const p = pickAt(e);
+    if (W.on && (!p || p.type === 'room' || p.type === 'ground')) { walkTo(e); return; }   // gå runt: klick på golvet = gå dit
     if (S.mode === 'styr') { if (p) api.device(p); return; }
     if (p?.lv && p.lv !== S.level && p.type !== 'ground') { S.level = p.lv; S.sel = { type: p.type, id: p.id }; api.levelChanged?.(); return; }
     if (S.placing) { placeAt(e, p); return; }
@@ -828,6 +829,78 @@ export function createView(host, api) {
     if (!e.shiftKey) S.placing = null; emit('full'); api.toolDone();
   }
 
+  // ---------- gå runt (🧍 Gå in) ----------
+  // W A S D eller pilarna = gå, dra med musen = titta, Shift = snabbare, klicka på golvet eller kartan = gå dit. Väggar stoppar, dörrar går att gå igenom.
+  const W = { on: false, yaw: 0, pitch: -.05, x: 0, y: 0, keys: new Set(), goal: null, path: null, look: null, map: null };
+  const EYE = 1.6, BODY = .22;
+  const mini = document.createElement('canvas'); mini.className = 'minikarta'; mini.width = 220; mini.height = 220; mini.hidden = true; mini.title = 'Klicka för att gå dit'; host.appendChild(mini);
+  const angDiff = (a, b) => ((a - b + Math.PI) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI) - Math.PI;
+  function blocked(x, y) { const h = home();
+    for (const w of h.walls) { if (w.virtual) continue; const dx = w.b.x - w.a.x, dy = w.b.y - w.a.y, L2 = dx * dx + dy * dy || 1e-9, t = Math.max(0, Math.min(1, ((x - w.a.x) * dx + (y - w.a.y) * dy) / L2));
+      if (Math.hypot(x - w.a.x - t * dx, y - w.a.y - t * dy) > (w.t || .1) / 2 + BODY) continue;
+      const along = t * Math.sqrt(L2); if (!h.openings.some(o => o.wall === w.id && o.kind === 'door' && Math.abs(along - o.t) < o.w / 2 - .06)) return true; }
+    return false; }
+  // vägen dit: rutnät med 15 cm rutor runt väggarna, kortaste väg (A*) som går genom dörrarna
+  function route(from, to) { const h = home(), xs = [], ys = []; h.walls.forEach(w => { xs.push(w.a.x, w.b.x); ys.push(w.a.y, w.b.y); }); if (!xs.length) return [to];
+    const C = .15, x0 = Math.min(...xs) - .5, y0 = Math.min(...ys) - .5, nx = Math.ceil((Math.max(...xs) + .5 - x0) / C), ny = Math.ceil((Math.max(...ys) + .5 - y0) / C);
+    const cell = (x, y) => [Math.max(0, Math.min(nx - 1, Math.round((x - x0) / C))), Math.max(0, Math.min(ny - 1, Math.round((y - y0) / C)))], at = (i, j) => ({ x: x0 + i * C, y: y0 + j * C });
+    const free = new Map(), ok = (i, j) => { const k = j * nx + i; if (!free.has(k)) { const p = at(i, j); free.set(k, !blocked(p.x, p.y)); } return free.get(k); };
+    const [si, sj] = cell(from.x, from.y), [ti, tj] = cell(to.x, to.y); if (!ok(ti, tj)) return null;
+    const g = new Map([[sj * nx + si, 0]]), came = new Map(), open = [[0, si, sj]], H = (i, j) => Math.hypot(i - ti, j - tj); let n = 0;
+    while (open.length && n++ < 20000) { open.sort((a, b) => a[0] - b[0]); const [, i, j] = open.shift(), k = j * nx + i;
+      if (i === ti && j === tj) { const path = [to]; let c = k; while (came.has(c)) { c = came.get(c); const p = at(c % nx, Math.floor(c / nx)); path.unshift(p); } path.shift(); return simplify([from, ...path]).slice(1); }
+      for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]]) { const a = i + di, b = j + dj; if (a < 0 || b < 0 || a >= nx || b >= ny || !ok(a, b)) continue;
+        if (di && dj && (!ok(i + di, j) || !ok(i, j + dj))) continue; const kk = b * nx + a, gg = g.get(k) + Math.hypot(di, dj);
+        if (gg < (g.get(kk) ?? 1e9)) { g.set(kk, gg); came.set(kk, k); open.push([gg + H(a, b), a, b]); } } }
+    return null; }
+  function clearLine(a, b) { const n = Math.ceil(Math.hypot(b.x - a.x, b.y - a.y) / .08); for (let i = 1; i <= n; i++) if (blocked(a.x + (b.x - a.x) * i / n, a.y + (b.y - a.y) * i / n)) return false; return true; }
+  function simplify(p) { const out = [p[0]]; let i = 0; while (i < p.length - 1) { let j = p.length - 1; while (j > i + 1 && !clearLine(p[i], p[j])) j--; out.push(p[j]); i = j; } return out; }
+  function goTo(pt) { const r = route({ x: W.x, y: W.y }, pt); if (!r) { api.toast?.('Dit går det inte att gå'); W.path = null; W.goal = null; return; } W.path = r; W.goal = r[0] || null; }
+  function startWalk(x, y, yaw) { if (blocked(x, y)) { let best = null; for (let r = .1; r < 1.5 && !best; r += .1) for (let a = 0; a < 6.28; a += .4) { const q = { x: x + Math.cos(a) * r, y: y + Math.sin(a) * r }; if (!blocked(q.x, q.y)) { best = q; break; } } if (best) ({ x, y } = best); }
+    Object.assign(W, { on: true, x, y, yaw, pitch: -.05, goal: null, look: null }); W.keys.clear(); cam.fov = 70; cam.updateProjectionMatrix(); controls.enabled = false; mini.hidden = false; miniT = 0; }
+  function stopWalk() { if (!W.on) return; W.on = false; W.keys.clear(); W.goal = null; controls.enabled = true; mini.hidden = true; }
+  function walkStep(dt) {
+    controls.enabled = false; const k = W.keys, sp = (k.has('shift') ? 3.2 : 1.4) * Math.min(dt, .05); let f = 0, s = 0, mx = 0, mz = 0;
+    if (k.has('w') || k.has('arrowup')) f += 1; if (k.has('s') || k.has('arrowdown')) f -= 1; if (k.has('a')) s -= 1; if (k.has('d')) s += 1;
+    if (k.has('arrowleft')) W.yaw += 1.8 * Math.min(dt, .05); if (k.has('arrowright')) W.yaw -= 1.8 * Math.min(dt, .05);
+    if (f || s) { W.goal = null; W.path = null; mx = -Math.sin(W.yaw) * f + Math.cos(W.yaw) * s; mz = -Math.cos(W.yaw) * f - Math.sin(W.yaw) * s; const n = Math.hypot(mx, mz); mx = mx / n * sp; mz = mz / n * sp; }
+    else if (W.goal) { const dx = W.goal.x - W.x, dz = W.goal.y - W.y, d = Math.hypot(dx, dz);
+      if (d < .05) { W.path?.shift(); W.goal = W.path?.[0] || null; } else { const v = Math.min(d, (k.has('shift') ? 3.2 : 2) * Math.min(dt, .05)); mx = dx / d * v; mz = dz / d * v; W.yaw += angDiff(Math.atan2(-dx, -dz), W.yaw) * Math.min(1, dt * 5); } }
+    if (mx || mz) { if (blocked(W.x, W.y) || !blocked(W.x + mx, W.y + mz)) { W.x += mx; W.y += mz; }   // står man redan för nära en vägg får man gå därifrån
+      else if (!blocked(W.x + mx, W.y)) W.x += mx; else if (!blocked(W.x, W.y + mz)) W.y += mz; else W.goal = null; }
+    W.pitch = Math.max(-1.2, Math.min(1.2, W.pitch));
+    const z = home().__level.z || 0; cam.position.set(W.x, z + EYE, W.y); cam.rotation.set(W.pitch, W.yaw, 0, 'YXZ');
+    controls.target.set(W.x - Math.sin(W.yaw), z + EYE + Math.sin(W.pitch), W.y - Math.cos(W.yaw));
+    drawMini();
+  }
+  let miniT = 0;
+  function drawMini() { if (performance.now() - miniT < 60) return; miniT = performance.now(); const h = home(), c = mini.getContext('2d'), N = mini.width;
+    const xs = [], ys = []; h.walls.forEach(w => { xs.push(w.a.x, w.b.x); ys.push(w.a.y, w.b.y); }); if (!xs.length) return;
+    const x0 = Math.min(...xs) - .4, x1 = Math.max(...xs) + .4, y0 = Math.min(...ys) - .4, y1 = Math.max(...ys) + .4, k = Math.min(N / (x1 - x0), N / (y1 - y0)), ox = (N - (x1 - x0) * k) / 2, oy = (N - (y1 - y0) * k) / 2;
+    const X = x => ox + (x - x0) * k, Y = y => oy + (y - y0) * k; W.map = { x0, y0, k, ox, oy };
+    c.clearRect(0, 0, N, N); c.fillStyle = 'rgba(18,20,24,.82)'; c.fillRect(0, 0, N, N);
+    c.fillStyle = 'rgba(255,255,255,.07)'; for (const r of h.rooms) { if (r.outdoor) continue; c.beginPath(); r.pts.forEach((p, i) => i ? c.lineTo(X(p.x), Y(p.y)) : c.moveTo(X(p.x), Y(p.y))); c.closePath(); c.fill(); }
+    c.strokeStyle = '#cfd3d8'; c.lineCap = 'butt'; for (const w of h.walls) { if (w.virtual) continue; c.lineWidth = Math.max(1.5, (w.t || .1) * k); c.beginPath(); c.moveTo(X(w.a.x), Y(w.a.y)); c.lineTo(X(w.b.x), Y(w.b.y)); c.stroke(); }
+    c.strokeStyle = 'rgb(18,20,24)'; for (const o of h.openings) { if (o.kind !== 'door') continue; const w = h.walls.find(x => x.id === o.wall); if (!w) continue;
+      const L = Math.hypot(w.b.x - w.a.x, w.b.y - w.a.y) || 1, ux = (w.b.x - w.a.x) / L, uy = (w.b.y - w.a.y) / L; c.lineWidth = Math.max(2, (w.t || .1) * k + 1);
+      c.beginPath(); c.moveTo(X(w.a.x + ux * (o.t - o.w / 2)), Y(w.a.y + uy * (o.t - o.w / 2))); c.lineTo(X(w.a.x + ux * (o.t + o.w / 2)), Y(w.a.y + uy * (o.t + o.w / 2))); c.stroke(); }
+    const px = X(W.x), py = Y(W.y), a0 = Math.atan2(-Math.cos(W.yaw), -Math.sin(W.yaw));
+    c.fillStyle = 'rgba(255,122,47,.35)'; c.beginPath(); c.moveTo(px, py); c.arc(px, py, 30, a0 - .55, a0 + .55); c.closePath(); c.fill();
+    c.fillStyle = '#ff7a2f'; c.beginPath(); c.arc(px, py, 5, 0, 7); c.fill();
+    if (W.goal) { c.strokeStyle = '#ff7a2f'; c.lineWidth = 1.5; c.setLineDash([4, 4]); c.beginPath(); c.moveTo(px, py); for (const q of W.path || [W.goal]) c.lineTo(X(q.x), Y(q.y)); c.stroke(); c.setLineDash([]);
+      const e = (W.path || [W.goal]).at(-1); c.beginPath(); c.arc(X(e.x), Y(e.y), 5, 0, 7); c.stroke(); } }
+  mini.addEventListener('pointerdown', e => { e.stopPropagation(); if (!W.map) return; const r = mini.getBoundingClientRect(), m = W.map, sx = mini.width / r.width;
+    goTo({ x: m.x0 + ((e.clientX - r.left) * sx - m.ox) / m.k, y: m.y0 + ((e.clientY - r.top) * sx - m.oy) / m.k }); });
+  renderer.domElement.addEventListener('pointerdown', e => { if (W.on && e.button === 0 && !drag && !V.drag) W.look = { x: e.clientX, y: e.clientY }; });
+  window.addEventListener('pointermove', e => { if (!W.look) return; W.yaw += (e.clientX - W.look.x) * .0045; W.pitch += (e.clientY - W.look.y) * .0045; W.look = { x: e.clientX, y: e.clientY }; });
+  window.addEventListener('pointerup', () => { W.look = null; });
+  const WALKKEYS = new Set(['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright', 'shift']);
+  window.addEventListener('keydown', e => { if (!W.on || e.target.matches?.('input,textarea,select') || e.metaKey || e.ctrlKey) return; const k = e.key.toLowerCase();
+    if (WALKKEYS.has(k)) { W.keys.add(k); if (k !== 'shift') { e.preventDefault(); e.stopImmediatePropagation(); } } });
+  window.addEventListener('keyup', e => { W.keys.delete(e.key.toLowerCase()); if (e.key === 'Shift') W.keys.delete('shift'); });
+  window.addEventListener('blur', () => W.keys.clear());
+  function walkTo(e) { const z = home().__level.z || 0; rayAt(e); const pl = new THREE.Plane(new THREE.Vector3(0, 1, 0), -z), q = new THREE.Vector3(); if (ray.ray.intersectPlane(pl, q)) goTo({ x: q.x, y: q.z }); }
+
   // ---------- loop ----------
   function resize() { const w = host.clientWidth, h = host.clientHeight; if (!w || !h) return; renderer.setSize(w, h); composer.setSize(w, h); cam.aspect = w / h; cam.updateProjectionMatrix(); }
   new ResizeObserver(resize).observe(host);
@@ -836,7 +909,7 @@ export function createView(host, api) {
     const now = performance.now(), dt = (now - last) / 1000; last = now;
     if (!host.offsetParent || paused) return;
     if (need) build();
-    animate(dt); controls.update(); if (selBox) selBox.update(); assignShadows(false);
+    animate(dt); if (W.on) walkStep(dt); else controls.update(); if (selBox) selBox.update(); assignShadows(false);
     if (screenTex && now - tvLast > 66 && Object.values(refs.items).some(r => r.screen && r.cur > .05)) { tvLast = now; drawTV(now / 1000); screenTex.needsUpdate = true; }
     if (shadowDirty) { renderer.shadowMap.needsUpdate = true; shadowDirty = false; }
     composer.render();
@@ -887,7 +960,7 @@ export function createView(host, api) {
       const wide = Math.max(...xs) - Math.min(...xs) > Math.max(...ys) - Math.min(...ys);
       cam.fov = 65; cam.updateProjectionMatrix(); controls.minDistance = .2; controls.maxDistance = 4;
       const back = wide ? { x: Math.max(...xs) - .6, y: cy } : { x: cx, y: Math.max(...ys) - .6 };
-      const z = home().__level.z || 0; cam.position.set(back.x, z + 1.6, back.y); controls.target.set(back.x + (wide ? -.8 : 0), z + 1.5, back.y + (wide ? 0 : -.8)); controls.update(); },
+      startWalk(back.x, back.y, wide ? Math.PI / 2 : 0); },
     topView() { const { cx, cy, size } = bounds; controls.target.set(cx, 0, cy); cam.position.set(cx, size * 1.6, cy + .01); },
   };
 }

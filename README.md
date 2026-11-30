@@ -10,6 +10,18 @@ Rita ditt hem i 2D och 3D – och styr det smarta hemmet från samma ställe.
 Kör: valfri statisk webbserver, t.ex. `python3 -m http.server` och öppna http://localhost:8000. Ingen byggprocess; Three.js laddas från CDN.
 Data sparas i webbläsaren (localStorage) och kan sparas/öppnas som fil.
 
+## Gå runt i hemmet
+
+Klicka på ett rum och sedan på **🧍 Gå in** uppe till höger. Du står då i rummet i ögonhöjd.
+
+- **W A S D** eller **pilarna** = gå. **Shift** = gå snabbare.
+- **Dra med musen** = titta runt.
+- **Klicka på golvet** eller på den lilla **kartan** nere till höger = gå dit. Vägen hittas själv, genom dörrarna.
+- Väggar stoppar dig, dörrar går att gå igenom. Möbler går du igenom.
+- **Esc** eller **🚪 Gå ut** = tillbaka.
+
+Gå runt fungerar även när ett alternativ visas. Det är gjort för datorn, inte för mobilen.
+
 ## Alternativ (t.ex. "Sovrum A")
 
 Hemmet har en **bas**, alltså hur det ser ut idag, och kan ha **alternativ** för att prova idéer. Ett alternativ sparar bara det som skiljer sig från basen. Om basen ändras följer alternativen med.
