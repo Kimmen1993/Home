@@ -4,8 +4,8 @@ import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { mergeVertices, mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { Reflector } from 'three/addons/objects/Reflector.js';
-import { PARTS as BPARTS, frontOf } from './bygg.js?v=1795918417';
-import { makeMat, worldUV, MATS } from './materials.js?v=1795918417';
+import { PARTS as BPARTS, frontOf } from './bygg.js?v=1796043615';
+import { makeMat, worldUV, MATS } from './materials.js?v=1796043615';
 
 // ---------- byggklossar ----------
 let G = null;   // gruppen som byggs just nu
@@ -296,18 +296,28 @@ function kitchen(it, o, M) {
       x += w; return;
     }
     if (!seg) { seg = { x0: x, x1: x, holes: [] }; segs.push(seg); } seg.x1 = x + w;
-    if (m.t !== 'oppen') { box(w, pl, cabD - .05, M.sockel, cx, 0, back + (cabD - .05) / 2); box(w - .002, CH - ct - pl, cabD, M.stomme, cx, pl, back + cabD / 2); }
+    const friDm = m.t === 'diskmaskin' && m.fri;   // fristående/synlig diskmaskin: egen vit front ner till golvet, ingen stomme eller sockel
+    if (m.t !== 'oppen' && !friDm) { box(w, pl, cabD - .05, M.sockel, cx, 0, back + (cabD - .05) / 2); box(w - .002, CH - ct - pl, cabD, M.stomme, cx, pl, back + cabD / 2); }
     const fh = CH - ct - pl - .003;
     if (m.t === 'lador' || m.t === 'hall' || (m.t === 'disk' && m.lador)) { const hs = (m.t === 'disk' ? [.3, .7] : [.2, .33, .47]).map(f => f * fh); let y = pl; for (const h of hs.reverse()) { drawer(o, M, w, h, cx, y, frontZ); y += h; } }
     if (m.t === 'passbit') box(w - .002, CH - ct - pl, .019, M.front, cx, pl, frontZ - .0095);
     if (m.t === 'hall') { const hz = back + .03 + .635 / 2 + .01; box(Math.min(w - .03, .59), .006, .51, blackGlass, cx, CH, hz, .003);
       for (const [dx, dz, r] of [[-.14, -.11, .1], [.14, -.11, .08], [-.14, .12, .08], [.14, .12, .1]]) { const ring = new THREE.Mesh(new THREE.RingGeometry(r - .004, r, 48), makeMat('matt', '#5a5a5a')); ring.rotation.x = -Math.PI / 2; ring.position.set(cx + dx, CH + .0065, hz + dz); G.add(ring); } }
     if (m.t === 'lucka') { if (w > .6) { door(o, M, w / 2, fh, cx - w / 4, pl, frontZ, -1); door(o, M, w / 2, fh, cx + w / 4, pl, frontZ, 1); } else door(o, M, w, fh, cx, pl, frontZ, hinge); }
-    if (m.t === 'diskmaskin') door(o, M, w, fh, cx, pl, frontZ, 0, 'top');
+    if (m.t === 'diskmaskin' && !friDm) door(o, M, w, fh, cx, pl, frontZ, 0, 'top');
+    if (friDm) { const wh = makeMat('lack', m.farg || '#f6f6f4'), bh = CH - ct - .006, fz = frontZ;
+      box(w - .008, bh - .01, cabD, wh, cx, .01, back + cabD / 2, .008);                                   // kropp och lucka
+      box(w - .012, .002, .004, dark(), cx, bh - .095, fz + .001);                                           // skarv mellan lucka och panel
+      box(w * .42, .03, .003, blackGlass, cx - w * .12, bh - .06, fz + .0015);                               // display och knappar
+      for (let k = 0; k < 4; k++) cyl(.006, .006, .003, makeMat('matt', '#c8c8c6'), cx + w * .16 + k * .035, bh - .05, fz + .001, 12).rotation.x = Math.PI / 2;
+      box(w * .55, .016, .012, dark(), cx, bh - .125, fz - .004);                                           // infällt grepp under panelen
+    }
     if (m.t === 'disk') { if (m.lador) {} else if (w > .6) { door(o, M, w / 2, fh, cx - w / 4, pl, frontZ, -1); door(o, M, w / 2, fh, cx + w / 4, pl, frontZ, 1); } else door(o, M, w, fh, cx, pl, frontZ, hinge);
       const sw = Math.min(w - .16, .7), sd = .4, sz = back + .03 + .635 / 2; seg.holes.push([cx - sw / 2, cx + sw / 2, sz - sd / 2, sz + sd / 2]);
-      const bm = M.ho; box(sw, .004, sd, bm, cx, CH - .2, sz); box(sw, .2, .004, bm, cx, CH - .2, sz - sd / 2); box(sw, .2, .004, bm, cx, CH - .2, sz + sd / 2);
-      box(.004, .2, sd, bm, cx - sw / 2, CH - .2, sz); box(.004, .2, sd, bm, cx + sw / 2, CH - .2, sz); cyl(.025, .025, .003, dark(), cx, CH - .197, sz, 20);
+      const bm = M.ho, bowls = m.dubbel ? [[cx - sw / 4, sw / 2 - .015], [cx + sw / 4, sw / 2 - .015]] : [[cx, sw]];
+      if (m.dubbel) box(.03, .2, sd, bm, cx, CH - .2, sz);                                                  // mellanvägg mellan hoarna
+      for (const [bx, bw] of bowls) { box(bw, .004, sd, bm, bx, CH - .2, sz); box(bw, .2, .004, bm, bx, CH - .2, sz - sd / 2); box(bw, .2, .004, bm, bx, CH - .2, sz + sd / 2);
+        box(.004, .2, sd, bm, bx - bw / 2, CH - .2, sz); box(.004, .2, sd, bm, bx + bw / 2, CH - .2, sz); cyl(.025, .025, .003, dark(), bx, CH - .197, sz, 20); }
       // kran
       const tx = cx, tz = sz - sd / 2 - .06; cyl(.025, .028, .04, M.kran, tx, CH, tz, 20);
       tube([[tx, CH + .03, tz], [tx, CH + .3, tz], [tx, CH + .36, tz + .06], [tx, CH + .32, tz + .2], [tx, CH + .25, tz + .22]], .013, M.kran);
@@ -339,6 +349,10 @@ function kitchen(it, o, M) {
       box(w, ts - CH, .008, M.stank, cx, CH, back + .004); }
     x += w;
   });
+  // täcksidor: 'bak' = hela baksidan (halvö mot rummet), 'v'/'h' = gavlar till vänster/höger sett framifrån
+  const ts = o.tacksida || [], th = .019, tH = CH - ct;
+  if (ts.includes('bak')) box(W, tH, th, M.front, 0, 0, back + th / 2);
+  for (const [k, sx] of [['v', -1], ['h', 1]]) if (ts.includes(k)) box(th, tH, cabD, M.front, sx * (W / 2 - th / 2), 0, back + cabD / 2);
   // bänkskivor (med hål för diskhon)
   for (const s of segs) { const z0 = back, z1 = back + .635;
     const holes = s.holes.sort((a, b) => a[0] - b[0]); let cx = s.x0;
@@ -821,6 +835,14 @@ function shelf(it, o, M) {
 function sideboard(it, o, M) {
   const W = it.w, D = it.d, H = it.h, legH = o.ben === 'vagg' ? 0 : o.ben === 'sockel' ? .06 : .14, bh = H - legH, t = .018;
   const y0 = o.ben === 'vagg' ? .3 : legH;
+  if (o.front === 'skobank') {   // öppen skobänk: sits, fyra ben, sidoreglar och två skohyllor av stänger
+    const st = .03, steel = makeMat('krom');
+    box(W, st, D, M.stomme, 0, H - st, 0, .003);
+    for (const sx of [-1, 1]) { for (const sz of [-1, 1]) box(.035, H - st, .035, M.stomme, sx * (W / 2 - .0175), 0, sz * (D / 2 - .0175));
+      for (const y of [.05, H * .5]) box(.03, .03, D - .07, M.stomme, sx * (W / 2 - .0175), y, 0); }
+    for (const y of [.06, H * .5]) for (let k = 0; k < 5; k++) { const r = cyl(.005, .005, W - .07, steel, 0, 0, 0, 8); r.rotation.z = Math.PI / 2; r.position.set(0, y + .02 + k * .006, -D / 2 + .05 + k * (D - .1) / 4); }
+    return;
+  }
   box(W, bh, D - .02, M.stomme, 0, y0, -.01, .003);
   const n = Math.max(2, Math.round(W / .6)), dw = W / n, fz = D / 2 - .02;
   for (let i = 0; i < n; i++) { const x = -W / 2 + dw / 2 + i * dw;
@@ -1110,7 +1132,7 @@ export const FURN = {
       { k: 'bak', t: 'bool', label: 'Bakstycke', v: true }, { k: 'bocker', t: 'bool', label: 'Böcker', v: true }],
     slots: [['stomme', 'Stomme', 'stomme', 'matt', '#efece6']], build: shelf },
   tvbank: { name: 'TV-bänk / sideboard', icon: '▬', cat: 'vardag', w: 1.8, d: .42, h: .5, dims: { w: [.6, 3], d: [.3, .55], h: [.3, .9] },
-    opts: [{ k: 'front', t: 'sel', label: 'Front', v: 'ribbor', o: [['luckor', 'Luckor'], ['lador', 'Lådor'], ['ribbor', 'Ribbade'], ['oppen', 'Öppen']] },
+    opts: [{ k: 'front', t: 'sel', label: 'Front', v: 'ribbor', o: [['luckor', 'Luckor'], ['lador', 'Lådor'], ['ribbor', 'Ribbade'], ['oppen', 'Öppen'], ['skobank', 'Skobänk']] },
       { k: 'frontstil', t: 'sel', label: 'Luckstil', v: 'slat', o: FRONT_STYLES, if: o => o.front === 'luckor' || o.front === 'lador' },
       { k: 'handtag', t: 'sel', label: 'Handtag', v: 'knopp', o: HANDLES, if: o => o.front === 'luckor' || o.front === 'lador' },
       { k: 'ben', t: 'sel', label: 'Ben', v: 'ben', o: [['ben', 'Ben'], ['sockel', 'Sockel'], ['vagg', 'Vägghängd']] }],

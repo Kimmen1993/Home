@@ -1,23 +1,23 @@
 // Hemma – kopplar ihop ritning, 3D, panelerna och smarta hemmet.
-import { saveHooks, flushSave, syncFromStorage, STORAGE_KEY, rawHome, addLevel, levelView, S, home, emit, on, load, save, commit, undo, redo, clearHistory, template, uid, movePoint, wallLen, nameOf, polyArea, roomAt, inPoly, makeItem, wallGap, insidePoint, trackProj, trackLen, panelS, migrate, splitWalls, mergeWalls, cleanWalls, wallSides, rebuildRooms, touchRooms } from './store.js?v=1795918417';
-import { CATS, ITEMS, OPENINGS, PALETTE, FLOORS, WALLMATS, HOME_TYPES } from './catalog.js?v=1795918417';
-import { createPlan } from './plan2d.js?v=1795918417';
-import { createView } from './view3d.js?v=1795918417';
-import { createHA } from './ha.js?v=1795918417';
-import { createSync, cfgFromHash, linkFor } from './sync.js?v=1795918417';
-import { detectPlan } from './autoplan.js?v=1795918417';
-import { openFoto } from './foto.js?v=1795918417';
-import { FURN, ELFA_SYS, elfaSys } from './furniture.js?v=1795918417';
-import { furnKey, ensureFurn, syncF, furnObj } from './furnbridge.js?v=1795918417';
-import { furnPanelHtml, bindFurnPanel } from './furnpanel.js?v=1795918417';
-import { PRESETS, findPreset, FAMILIES } from './presets.js?v=1795918417';
-import { arrange, arrangeAll, groupKind, setChairs, CHAIRS } from './groups.js?v=1795918417';
-import { checkHome } from './check.js?v=1795918417';
-import { openTakStudio, takList } from './tak.js?v=1795918417';
-import { openByggStudio } from './byggstudio.js?v=1795918417';
-import { lt as ljusLt, lumen, ljusText, TYPER } from './ljus.js?v=1795918417';
-import { byggList } from './bygg.js?v=1795918417';
-import { openElfaStudio } from './elfastudio.js?v=1795918417';
+import { saveHooks, flushSave, syncFromStorage, STORAGE_KEY, rawHome, addLevel, levelView, S, home, emit, on, load, save, commit, undo, redo, clearHistory, template, uid, movePoint, wallLen, nameOf, polyArea, roomAt, inPoly, makeItem, wallGap, insidePoint, trackProj, trackLen, panelS, migrate, splitWalls, mergeWalls, cleanWalls, wallSides, rebuildRooms, touchRooms } from './store.js?v=1796043615';
+import { CATS, ITEMS, OPENINGS, PALETTE, FLOORS, WALLMATS, HOME_TYPES } from './catalog.js?v=1796043615';
+import { createPlan } from './plan2d.js?v=1796043615';
+import { createView } from './view3d.js?v=1796043615';
+import { createHA } from './ha.js?v=1796043615';
+import { createSync, cfgFromHash, linkFor } from './sync.js?v=1796043615';
+import { detectPlan } from './autoplan.js?v=1796043615';
+import { openFoto } from './foto.js?v=1796043615';
+import { FURN, ELFA_SYS, elfaSys } from './furniture.js?v=1796043615';
+import { furnKey, ensureFurn, syncF, furnObj } from './furnbridge.js?v=1796043615';
+import { furnPanelHtml, bindFurnPanel } from './furnpanel.js?v=1796043615';
+import { PRESETS, findPreset, FAMILIES } from './presets.js?v=1796043615';
+import { arrange, arrangeAll, groupKind, setChairs, CHAIRS } from './groups.js?v=1796043615';
+import { checkHome } from './check.js?v=1796043615';
+import { openTakStudio, takList } from './tak.js?v=1796043615';
+import { openByggStudio } from './byggstudio.js?v=1796043615';
+import { lt as ljusLt, lumen, ljusText, TYPER } from './ljus.js?v=1796043615';
+import { byggList } from './bygg.js?v=1796043615';
+import { openElfaStudio } from './elfastudio.js?v=1796043615';
 
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -74,7 +74,7 @@ function renderSide() {
     <div class="sys" data-sync title="${esc(sync.msg)}">☁️ Synk mellan enheter <span class="dot ${syncDot()}"></span></div>
     <div class="sec hidem">FIL</div>
     <button class="small hidem" data-export>⬇ Spara som fil</button>
-    <button class="small hidem" data-import>⬆ Öppna fil</button>`;
+    <button class="small" data-import>⬆ Öppna fil</button>`;
 }
 $('#side').addEventListener('click', e => {
   const t = e.target.closest('[data-mode],[data-home],[data-new],[data-ha],[data-sync],[data-export],[data-import],[data-del]'); if (!t) return;
@@ -915,7 +915,7 @@ function exportHome() {
 $('#fileJson').addEventListener('change', async e => {
   const f = e.target.files[0]; e.target.value = ''; if (!f) return;
   try { const h = JSON.parse(await f.text()); if (!h.levels && !(h.walls && h.items)) throw 0; h.id = uid(); migrate([h]); S.homes.push(h); switchHome(h.id); window.toast('Öppnade ' + h.name); }
-  catch (err) { window.toast('Filen gick inte att läsa'); }
+  catch (err) { console.error('Öppna fil:', err); window.toast('Filen gick inte att läsa' + (err ? ' – ' + (err.message || err) : ' – inget hus i filen')); }
 });
 $('#fileImg').addEventListener('change', async e => {
   const f = e.target.files[0]; e.target.value = ''; if (!f) return;
