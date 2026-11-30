@@ -70,6 +70,13 @@ export const ITEMS = {
   hogtalare:   { cat: 'media', name: 'Högtalare', icon: '🔊', w: .2, d: .22, h: .35, color: '#1f2328', dev: 'speaker' },
   golvhogtalare:{ cat: 'media', name: 'Golvhögtalare', icon: '🔊', w: .25, d: .3, h: 1.05, color: '#1f2328', dev: 'speaker', snap: 1 },
   soundbar:    { cat: 'media', name: 'Soundbar', icon: '🎶', w: .9, d: .1, h: .07, elev: .47, color: '#1f2328', dev: 'speaker' },
+  // Sonos – riktiga mått (bredd × djup × höjd). Svart #1d1d1d eller vit #f1f1ef.
+  sonos_arcultra: { cat: 'media', name: 'Sonos Arc Ultra', icon: '🎶', w: 1.178, d: .11, h: .075, color: '#1d1d1d', dev: 'speaker' },
+  sonos_era100: { cat: 'media', name: 'Sonos Era 100', icon: '🔊', w: .12, d: .1305, h: .1825, color: '#1d1d1d', dev: 'speaker' },
+  sonos_era300: { cat: 'media', name: 'Sonos Era 300', icon: '🔊', w: .26, d: .185, h: .16, color: '#1d1d1d', dev: 'speaker' },
+  sonos_five: { cat: 'media', name: 'Sonos Five', icon: '🔊', w: .364, d: .154, h: .203, color: '#1d1d1d', dev: 'speaker' },
+  sonos_sub4: { cat: 'media', name: 'Sonos Sub 4', icon: '🔈', w: .402, d: .158, h: .389, color: '#1d1d1d', dev: 'speaker' },
+  sonos_submini: { cat: 'media', name: 'Sonos Sub Mini', icon: '🔈', w: .23, d: .23, h: .305, color: '#1d1d1d', dev: 'speaker' },
 
   uteyta:      { cat: 'ute', name: 'Uteplats-yta', icon: '🌤️', w: 4, d: 3, h: 0, color: '#8a6440', area: 1 },
   altan:       { cat: 'ute', name: 'Altan', icon: '🟫', w: 4, d: 3, h: .15, color: '#8a6440' },

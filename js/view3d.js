@@ -7,11 +7,11 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import { S, home, emit, commit, snapToWall, findWall, makeItem, makeOpening, wallLen, roomAt, inPoly, proj, levelView, trackAt, panelS, curtainParts } from './store.js?v=1796051928';
-import { ITEMS, OPENINGS } from './catalog.js?v=1796051928';
-import { lightRGB, power } from './ljus.js?v=1796051928';
-import { furnKey, buildF, onTopElev } from './furnbridge.js?v=1796051928';
-import { insideSign } from './plan2d.js?v=1796051928';
+import { S, home, emit, commit, snapToWall, findWall, makeItem, makeOpening, wallLen, roomAt, inPoly, proj, levelView, trackAt, panelS, curtainParts } from './store.js?v=1796052961';
+import { ITEMS, OPENINGS } from './catalog.js?v=1796052961';
+import { lightRGB, power } from './ljus.js?v=1796052961';
+import { furnKey, buildF, onTopElev } from './furnbridge.js?v=1796052961';
+import { insideSign } from './plan2d.js?v=1796052961';
 
 export function createView(host, api) {
   const renderer = new THREE.WebGLRenderer({ antialias: true });
@@ -185,6 +185,56 @@ export function createView(host, api) {
     m.position.set(x, y, z); m.castShadow = m.receiveShadow = true; g.add(m); return m; }
   function C(g, rt, rb, h, mat, x, y, z, seg = 20, open = false) { const m = new THREE.Mesh(new THREE.CylinderGeometry(rt, rb, h, seg, 1, open), typeof mat === 'string' ? M(mat) : mat);
     m.position.set(x, y, z); m.castShadow = m.receiveShadow = true; g.add(m); return m; }
+  // ---------- Sonos: galler, logga och rundade former ----------
+  const sonosMats = new Map(), isDark = c => { const k = {}; new THREE.Color(c).getHSL(k); return k.l < .5; };
+  function grilleM(c) { const k = 'g' + c; if (sonosMats.has(k)) return sonosMats.get(k);
+    const cv = document.createElement('canvas'); cv.width = cv.height = 64; const x = cv.getContext('2d'); x.fillStyle = c; x.fillRect(0, 0, 64, 64);
+    x.fillStyle = isDark(c) ? 'rgba(0,0,0,.6)' : 'rgba(0,0,0,.16)'; for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) { x.beginPath(); x.arc(4 + i * 16 + (j % 2) * 8, 8 + j * 16, 3.4, 0, 7); x.fill(); }
+    const t = new THREE.CanvasTexture(cv); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; t.repeat.set(1 / .013, 1 / .013);
+    const m = new THREE.MeshStandardMaterial({ map: t, roughness: .9 }); sonosMats.set(k, m); return m; }
+  function logoM(c) { const k = 'l' + c; if (sonosMats.has(k)) return sonosMats.get(k);
+    const cv = document.createElement('canvas'); cv.width = 256; cv.height = 48; const x = cv.getContext('2d'); x.fillStyle = isDark(c) ? '#e9e9e6' : '#202020';
+    x.font = 'bold 40px Helvetica, Arial, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; if ('letterSpacing' in x) x.letterSpacing = '10px'; x.fillText('SONOS', 128, 26);
+    const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; const m = new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false }); sonosMats.set(k, m); return m; }
+  function logo(g, c, w, x, y, z) { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, w * 48 / 256), logoM(c)); m.position.set(x, y, z); g.add(m); return m; }
+  function rrect(w, h, r, x0, y0) { const s = new THREE.Shape(); r = Math.min(r, w / 2, h / 2);
+    s.moveTo(x0 + r, y0); s.lineTo(x0 + w - r, y0); s.quadraticCurveTo(x0 + w, y0, x0 + w, y0 + r); s.lineTo(x0 + w, y0 + h - r); s.quadraticCurveTo(x0 + w, y0 + h, x0 + w - r, y0 + h);
+    s.lineTo(x0 + r, y0 + h); s.quadraticCurveTo(x0, y0 + h, x0, y0 + h - r); s.lineTo(x0, y0 + r); s.quadraticCurveTo(x0, y0, x0 + r, y0); return s; }
+  // framifrån-form som dras ut bakåt (z), eller ovanifrån-form som dras ut uppåt (y); bev = rundning på kanterna
+  function extZ(g, sh, depth, mat, z0, bev = 0) { const m = new THREE.Mesh(new THREE.ExtrudeGeometry(sh, { depth: Math.max(.001, depth - 2 * bev), bevelEnabled: bev > 0, bevelThickness: bev, bevelSize: bev, bevelSegments: 5, curveSegments: 16 }), mat);
+    m.position.z = z0 + bev; m.castShadow = m.receiveShadow = true; g.add(m); return m; }
+  function extY(g, sh, h, mat, y0, bev = 0) { const m = extZ(g, sh, h, mat, 0, bev); m.rotation.x = -Math.PI / 2; m.position.set(0, y0 + bev, 0); return m; }
+  function sonos(g, it, c) { const t = it.type, dark = isDark(c), solid = M(c, { roughness: .5 }), detail = M(dark ? '#0c0c0c' : '#b9b9b6', { roughness: .6 }), gr = grilleM(c);
+    if (t === 'sonos_arcultra') { const W = 1.178, H = .075, D = .11, b = .028;
+      extZ(g, rrect(W - 2 * b, H - 2 * b, .012, -(W - 2 * b) / 2, b), D, gr, -D / 2, b);                           // hela kroppen klädd i galler
+      B(g, .2, .002, .026, M(c, { roughness: .35 }), 0, H - .0006, -D / 2 + .028);                                    // pekfält på ovansidan, bak
+      B(g, .05, .0025, .003, detail, -.03, H - .0004, -D / 2 + .028); C(g, .0035, .0035, .0026, detail, .05, H - .0004, -D / 2 + .028, 16);
+      logo(g, c, .07, 0, .016, D / 2 + .0015); }
+    else if (t === 'sonos_era100') { const W = .12, H = .1825, D = .1305, b = .008;
+      extY(g, rrect(W - 2 * b, D - 2 * b, .036, -(W - 2 * b) / 2, -(D - 2 * b) / 2), H - .012, gr, 0, b);              // pillerformad kropp med galler runt om
+      extY(g, rrect(W - 2 * b, D - 2 * b, .036, -(W - 2 * b) / 2, -(D - 2 * b) / 2), .014, solid, H - .014, .003);   // slät ovansida
+      B(g, .06, .0015, .006, detail, 0, H, -.012); C(g, .004, .004, .0016, detail, 0, H, .022, 16);                  // volymspår och play/paus
+      logo(g, c, .04, 0, .022, D / 2 + .0015); }
+    else if (t === 'sonos_era300') { const W = .26, H = .16, D = .185, b = .012, w2 = W / 2 - b, waist = .095 - b;
+      const s = new THREE.Shape(); s.moveTo(-w2 + .02, b); s.lineTo(w2 - .02, b); s.quadraticCurveTo(w2, b, w2, b + .02); s.bezierCurveTo(w2, H * .38, waist, H * .42, waist, H / 2);
+      s.bezierCurveTo(waist, H * .58, w2, H * .62, w2, H - b - .02); s.quadraticCurveTo(w2, H - b, w2 - .02, H - b); s.lineTo(-w2 + .02, H - b); s.quadraticCurveTo(-w2, H - b, -w2, H - b - .02);
+      s.bezierCurveTo(-w2, H * .62, -waist, H * .58, -waist, H / 2); s.bezierCurveTo(-waist, H * .42, -w2, H * .38, -w2, b + .02); s.quadraticCurveTo(-w2, b, -w2 + .02, b);
+      extZ(g, s, D, gr, -D / 2, b);                                                                                   // timglas framifrån
+      B(g, .09, .0015, .007, detail, 0, H, D / 2 - .03); C(g, .0045, .0045, .0016, detail, 0, H, D / 2 - .05, 16);
+      logo(g, c, .045, 0, .02, D / 2 + .0015); }
+    else if (t === 'sonos_five') { const W = .364, H = .203, D = .154, b = .012;
+      extZ(g, rrect(W - 2 * b, H - 2 * b, .018, -(W - 2 * b) / 2, b), D - .006, solid, -D / 2, b);                  // matt kropp
+      extZ(g, rrect(W - .03, H - .03, .014, -(W - .03) / 2, .015), .008, gr, D / 2 - .01, .002);                    // gallret fram
+      for (const dx of [-.025, 0, .025]) C(g, .0045, .0045, .0016, detail, dx, H, 0, 16);                             // knappar på ovansidan
+      logo(g, c, .055, 0, .03, D / 2 + .0012); }
+    else if (t === 'sonos_sub4') { const W = .402, H = .389, D = .158, b = .012;
+      const s = rrect(W - 2 * b, H - 2 * b, .045, -(W - 2 * b) / 2, b); s.holes.push(rrect(.29, .052, .026, -.145, H / 2 - .026));   // öppningen genom mitten
+      extZ(g, s, D, M(c, { roughness: .12, metalness: .05 }), -D / 2, b); }                                            // högblank
+    else if (t === 'sonos_submini') { const R = .115, H = .305, gap = .04, y0 = H / 2 - gap / 2, half = Math.asin(.065 / R), mat = M(c, { roughness: .55 });
+      C(g, R, R, y0, mat, 0, y0 / 2, 0, 48); C(g, R, R, H - y0 - gap, mat, 0, y0 + gap + (H - y0 - gap) / 2, 0, 48);  // cylindern ovanför och under springan
+      for (const st of [half, Math.PI + half]) { const m = new THREE.Mesh(new THREE.CylinderGeometry(R, R, gap, 24, 1, false, st, Math.PI - 2 * half), mat); m.position.y = H / 2; m.castShadow = true; g.add(m); }
+      for (const sx of [-1, 1]) B(g, .004, gap, 2 * Math.sqrt(R * R - .065 * .065), M(dark ? '#0a0a0a' : '#cfcfcc'), sx * .065, H / 2, 0); }   // springan rakt igenom
+  }
   const metal = '#9aa0a6'; let handleC = null;
   const metalM = () => M(handleC || metal, { metalness: handleC === '#1f2328' ? .3 : .8, roughness: .3 });
 
@@ -307,6 +357,7 @@ export function createView(host, api) {
         scr.position.set(0, h / 2, -d / 2 + .039); g.add(scr); ref.screen = scr; break; }
       case 'tvbank': B(g, w, h - .1, d, c, 0, .1 + (h - .1) / 2, 0); for (let i = 0; i < 3; i++) B(g, w / 3 - .01, h - .14, .01, shade(c, 1.15), -w / 3 + i * w / 3, .12 + (h - .14) / 2, front + .001);
         for (const s of [-1, 1]) for (const t of [-1, 1]) B(g, .03, .1, .03, metalM(), s * (w / 2 - .05), .05, t * (d / 2 - .05)); break;
+      case 'sonos_arcultra': case 'sonos_era100': case 'sonos_era300': case 'sonos_five': case 'sonos_sub4': case 'sonos_submini': sonos(g, it, c || '#1d1d1d'); ref.cones = []; break;
       case 'hogtalare': case 'golvhogtalare': { B(g, w, h, d, c, 0, h / 2, 0); const cones = [];
         const n = it.type === 'golvhogtalare' ? 2 : 1;
         for (let i = 0; i < n; i++) { const cn = C(g, w * .32, w * .32, .02, M('#2c2c2c', { roughness: .4 }), 0, h * (n === 2 ? .3 + i * .25 : .35), front); cn.rotation.x = Math.PI / 2; cones.push(cn); }
@@ -364,7 +415,18 @@ export function createView(host, api) {
         let sd = 11; const Rr = () => (sd = (sd * 16807) % 2147483647) / 2147483647; const cols = ['#7a2e2e', '#2e4a7a', '#c9a227', '#ddd6c8', '#2f5d50'];
         let x = -w / 2 + .05; while (x < w / 2 - .25) { const bw = .03 + Rr() * .03, bh = .16 + Rr() * .08; B(g, bw, bh, d * .7, cols[(Rr() * 5) | 0], x, h + bh / 2, 0); x += bw + .004; }
         const v = C(g, .05, .04, .12, '#c9c2b6', w / 2 - .12, h + .06, 0, 12); break; }
-      case 'uttag': case 'brytare': {   // Schneider Exxact-stil: vit ram, fack staplade nerifrån och upp
+      case 'uttag': case 'brytare': if (it.o?.vinklad) {   // Exxact vinklad dosa i hörnet mellan vägg och överskåp: uttagen sitter bredvid varandra på den sneda framsidan
+        const fack = it.o?.fack || ['uttag'], pm = M(c, { roughness: .35 }), ins = M(shade(c, .9), { roughness: .5 }), z0 = -d / 2, hyp = Math.hypot(h, d);
+        const sh = new THREE.Shape(); sh.moveTo(0, 0); sh.lineTo(0, h); sh.lineTo(-d, h); sh.closePath();            // (−z, y): vid väggen nere, uppe mot skåpet, ut under skåpet
+        const pr = new THREE.Mesh(new THREE.ExtrudeGeometry(sh, { depth: w, bevelEnabled: false }), pm); pr.rotation.y = Math.PI / 2; pr.position.set(-w / 2, 0, z0); pr.castShadow = pr.receiveShadow = true; g.add(pr);
+        const F = new THREE.Group(); F.position.set(0, h / 2, z0 + d / 2); F.rotation.x = Math.atan2(d, h); g.add(F);   // framsidan vänd snett nedåt-framåt
+        B(F, w - .006, hyp - .006, .003, M(c, { roughness: .3 }), 0, 0, .0015);
+        fack.forEach((f, i) => { const cx = (i - (fack.length - 1) / 2) * .071, z = .004;
+          if (f === 'uttag') { const r = C(F, .02, .02, .004, ins, 0, 0, 0, 32); r.rotation.x = Math.PI / 2; r.position.set(cx, 0, z);
+            for (const sx of [-1, 1]) { const hl = C(F, .0026, .0026, .003, M('#1b1b1b'), 0, 0, 0, 12); hl.rotation.x = Math.PI / 2; hl.position.set(cx + sx * .0095, 0, z + .001); }
+            for (const sy of [-1, 1]) B(F, .009, .003, .003, metalM(), cx, sy * .017 - .0015, z + .0005); }
+          else B(F, .058, .058, .005, M(c, { roughness: .28 }), cx, 0, z); });
+        break; } else {   // Schneider Exxact-stil: vit ram, fack staplade nerifrån och upp
         const fack = it.o?.fack || [it.type === 'uttag' ? 'uttag' : 'knapp'], pitch = .071, pm = M(c, { roughness: .35 }), ins = M(shade(c, .9), { roughness: .5 });
         B(g, w, h, d * .5, pm, 0, h / 2, -d * .25); B(g, w - .008, h - .008, d * .5, pm, 0, h / 2, d * .25);
         fack.forEach((f, i) => { const cy = .043 + i * pitch, z = d / 2;
@@ -505,6 +567,27 @@ export function createView(host, api) {
     piece(cur, L, 0, H, first, true);
     layer.add(g);
     for (const o of ops) buildOpening(h, w, o, g, H);
+    trims(h, w, g, L, H, ops, { P0, P1, N0, N1 });
+  }
+  // golvlister längs väggarna (inte i rum med kakel) och dörrfoder runt dörrarna – bara på sidor som vetter in mot ett rum
+  const trimM = () => M('#f4f4f2', { roughness: .5 });
+  function trims(h, w, g, L, H, ops, ends) {
+    const t2 = w.t / 2, ux = (w.b.x - w.a.x) / L, uy = (w.b.y - w.a.y) / L, nx = -uy, ny = ux;
+    const roomAtSide = sg => { const off = t2 + .12; for (const f of [.2, .5, .8]) { const q = { x: w.a.x + ux * L * f + sg * nx * off, y: w.a.y + uy * L * f + sg * ny * off };
+      const r = h.rooms.find(r => !r.outdoor && !r.hidden && inPoly(q, r.pts)); if (r) return r; } return null; };
+    const doors = ops.filter(o => o.kind === 'door');
+    for (const [sg, k] of [[1, 'P'], [-1, 'N']]) {
+      const room = roomAtSide(sg); if (!room) continue; const z = sg * (t2 + .006);
+      // dörrfoder: 70 mm brett, 12 mm tjockt, runt öppningen
+      for (const o of doors) { const fh = Math.min(o.h + .07, H), x0 = o.t - o.w / 2 - .035, x1 = o.t + o.w / 2 + .035;
+        B(g, .07, fh, .012, trimM(), x0, fh / 2, z); B(g, .07, fh, .012, trimM(), x1, fh / 2, z);
+        if (H >= o.h + .07) B(g, o.w + .14, .07, .012, trimM(), o.t, o.h + .035, z); }
+      // golvlist: 56 mm hög, 12 mm tjock, från hörn till hörn men inte över dörrarna
+      if (w['mat' + k] === 'kakel' || room.style === 'kakel') continue;
+      let segs = [[ends[k + '0'] ?? 0, ends[k + '1'] ?? L]];
+      for (const o of doors) { const a = o.t - o.w / 2 - .07, b = o.t + o.w / 2 + .07; segs = segs.flatMap(([s, e]) => b <= s || a >= e ? [[s, e]] : [[s, a], [b, e]].filter(([p, q]) => q - p > .02)); }
+      for (const [s, e] of segs) { const m = B(g, e - s, .056, .012, trimM(), (s + e) / 2, .028, z); m.castShadow = false; }
+    }
   }
   function buildOpening(h, w, o, g, H) {
     handleC = o.handleColor || null;

@@ -4,8 +4,8 @@ import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { mergeVertices, mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { Reflector } from 'three/addons/objects/Reflector.js';
-import { PARTS as BPARTS, frontOf } from './bygg.js?v=1796051928';
-import { makeMat, worldUV, MATS } from './materials.js?v=1796051928';
+import { PARTS as BPARTS, frontOf } from './bygg.js?v=1796052961';
+import { makeMat, worldUV, MATS } from './materials.js?v=1796052961';
 
 // ---------- byggklossar ----------
 let G = null;   // gruppen som byggs just nu
@@ -282,10 +282,15 @@ function kitchen(it, o, M) {
       if (m.t !== 'kylnisch') { box(w, pl, cabD - .05, M.sockel, cx, 0, back + (cabD - .05) / 2); box(w - .002, top - pl, cabD, M.stomme, cx, pl, back + cabD / 2); }
       if (m.t === 'hogskap') { const sp = m.topp || 1.4; door(o, M, w, sp - pl, cx, pl, frontZ, hinge, m.topp ? 'mid' : 'top'); door(o, M, w, top - sp, cx, sp, frontZ, hinge, 'bottom'); }
       if (m.t === 'kylnisch') {   // fristående kyl/frys i nisch, galler och skåp ovanför
-        const kh = m.kylH || 1.86, white = makeMat('lack', m.kylFarg || '#f5f5f2'), kz = frontZ - .63 + .02;
-        box(w - .006, kh, .61, white, cx, .012, kz + .305, .015);
-        box(w - .02, .004, .003, dark(), cx, .012 + kh * .62, kz + .612);
-        for (const [y0, hh] of [[.06, kh * .56], [kh * .64, kh * .3]]) { const hb = cyl(.009, .009, hh * .55, makeMat('rostfritt'), cx - w / 2 + .05, .012 + y0 + hh * .2, kz + .64, 12); }
+        // som Kimms Bosch: sticker ut ca 4,5 cm framför skåpen, frysdörren är nedre tredjedelen, två långa stående handtag till vänster vid skarven
+        const kh = m.kylH || 1.86, white = makeMat('lack', m.kylFarg || '#f6f6f3'), fz = frontZ + .045, split = .012 + kh * .36, st = makeMat('rostfritt');
+        box(w - .01, kh, .62, white, cx, .012, fz - .03 - .31, .012);                                            // stommen
+        box(w - .012, split - .026, .03, white, cx, .014, fz - .015, .008);                                       // frysdörren
+        box(w - .012, kh + .012 - split - .006, .03, white, cx, split + .004, fz - .015, .008);                   // kyldörren
+        box(w - .02, .006, .004, dark(), cx, split - .002, fz - .029);                                            // skarven
+        const hx = cx - w / 2 + .045;
+        for (const [y0, len] of [[split + .07, .5], [split - .42, .38]]) { cyl(.011, .011, len, st, hx, y0, fz + .03, 16);
+          for (const yy of [y0 + .02, y0 + len - .04]) box(.022, .02, .03, st, hx, yy, fz + .015); }
         const gy = kh + .03, cy0 = gy + .07; box(w - .002, top - cy0, cabD, M.stomme, cx, cy0, back + cabD / 2);
         box(w - .01, .065, .015, makeMat('matt', '#e9e9e6'), cx, gy, frontZ - .03); for (let k = 0; k < 7; k++) box(w - .04, .003, .002, dark(), cx, gy + .008 + k * .008, frontZ - .021);
         door(o, M, w, top - cy0, cx, cy0, frontZ, hinge, 'bottom'); }
@@ -349,6 +354,8 @@ function kitchen(it, o, M) {
       box(w, ts - CH, .008, M.stank, cx, CH, back + .004); }
     x += w;
   });
+  // passbit från skåpens överkant upp till taket (o.tak = takhöjden), över hela raden
+  if (o.tak && o.tak > top + .005) { const dd = o.overskap ? upD : cabD; box(W, o.tak - top, dd, M.front, 0, top, back + dd / 2); }
   // täcksidor: 'bak' = hela baksidan (halvö mot rummet), 'v'/'h' = gavlar till vänster/höger sett framifrån
   const ts = o.tacksida || [], th = .019, tH = CH - ct;
   if (ts.includes('bak')) box(W, tH, th, M.front, 0, 0, back + th / 2);
@@ -756,10 +763,13 @@ function elfa(it, o, M) {
 // Väggen ligger vid lokal z = -d/2, x = 0 är väggens vänstra hörn sett inifrån rummet (möbeln är lika bred som väggen).
 function cabinet(p, cx, z0, M, o) {
   const fd = .02, carc = p.d - fd, fz = z0 + carc, ikeaW = p.k === 'metod' ? p.w : .6;
-  box(p.w - .002, p.h, carc, M.stomme, cx, p.y, z0 + carc / 2);
   const cols = Math.max(1, Math.round(p.w / ikeaW)), rows = p.h > 1.5 ? 3 : p.h > 1 ? 2 : 1, cw = p.w / cols, rh = p.h / rows;
-  if (p.front === 'oppen') { box(p.w - .04, p.h - .04, .004, dark(), cx, p.y + .02, z0 + .01); const n = Math.max(2, Math.round(p.h / .32));
-    for (let r = 1; r < n; r++) box(p.w - .036, .016, carc - .01, M.stomme, cx, p.y + r * p.h / n, z0 + carc / 2); return; }
+  if (p.front === 'oppen') { const t = .016, D = p.d;   // öppet fack: ihålig stomme (sidor, botten, tak) med mörk baksida, så att facket syns
+    for (const sx of [-1, 1]) box(t, p.h, D, M.stomme, cx + sx * (p.w / 2 - t / 2), p.y, z0 + D / 2);
+    box(p.w - .002, t, D, M.stomme, cx, p.y, z0 + D / 2); box(p.w - .002, t, D, M.stomme, cx, p.y + p.h - t, z0 + D / 2);
+    box(p.w - 2 * t, p.h - 2 * t, .006, dark(), cx, p.y + t, z0 + .003); const n = Math.round(p.h / .32);
+    for (let r = 1; r < n; r++) box(p.w - 2 * t, .016, D - .01, M.stomme, cx, p.y + r * p.h / n, z0 + D / 2); return; }
+  box(p.w - .002, p.h, carc, M.stomme, cx, p.y, z0 + carc / 2);
   // fronten: serie + färg per skåp (gamla byggen utan serie använder väggens gemensamma frontfärg)
   const F = frontOf(p), fm = p.fs || p.fc != null || p.front === 'glas' ? makeMat(F.mat, F.mat === 'matt' || F.mat === 'lack' ? F.color : null) : M.front;
   const st = p.fs || p.front === 'glas' ? (F.stil === 'grepp' ? 'greppfri' : F.stil) : (o.frontstil || 'slat'), hm = makeMat('pulver', '#8d8f8f');
