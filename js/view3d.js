@@ -7,11 +7,11 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import { S, home, emit, commit, snapToWall, findWall, makeItem, makeOpening, wallLen, roomAt, inPoly, proj, levelView, trackAt, panelS, curtainParts } from './store.js?v=1796073077';
-import { ITEMS, OPENINGS } from './catalog.js?v=1796073077';
-import { lightRGB, power } from './ljus.js?v=1796073077';
-import { furnKey, buildF, onTopElev } from './furnbridge.js?v=1796073077';
-import { insideSign } from './plan2d.js?v=1796073077';
+import { S, home, emit, commit, snapToWall, findWall, makeItem, makeOpening, wallLen, roomAt, inPoly, proj, levelView, trackAt, panelS, curtainParts } from './store.js?v=1796078977';
+import { ITEMS, OPENINGS } from './catalog.js?v=1796078977';
+import { lightRGB, power } from './ljus.js?v=1796078977';
+import { furnKey, buildF, onTopElev } from './furnbridge.js?v=1796078977';
+import { insideSign } from './plan2d.js?v=1796078977';
 
 export function createView(host, api) {
   const renderer = new THREE.WebGLRenderer({ antialias: true });
@@ -697,7 +697,7 @@ export function createView(host, api) {
   }
   function buildOpening(h, w, o, g, H) {
     handleC = o.handleColor || null;
-    const t = w.t, fd = o.depth || t + .02, ref = { o }, s = o.t - o.w / 2, e = o.t + o.w / 2, top = o.sill + o.h; let fm = M(o.color || '#ffffff', { roughness: .5 });
+    const t = w.t, fd = o.depth || t + .02, ref = { o }, s = o.t - o.w / 2, e = o.t + o.w / 2, top = o.sill + o.h; const fm = M(o.color || '#ffffff', { roughness: .5 });
     const pickIt = m => { m.traverse(x => x.userData.pick = { type: 'opening', id: o.id }); return m; };
     if (top > H + .01 && o.kind !== 'hole') { /* lågt snitt: visa bara den nedre delen */ }
     const vis = Math.min(top, H);
@@ -740,12 +740,12 @@ export function createView(host, api) {
       }
     } else if (o.kind === 'door') {
       const f = .06, fz = fd;
-      { // dörrkarmen målas som fodren när ett rum bredvid har foder och lister i väggens kulör (dörrbladet behåller sin färg)
-        const L = wallLen(w), ux = (w.b.x - w.a.x) / L, uy = (w.b.y - w.a.y) / L, c = { x: w.a.x + ux * o.t, y: w.a.y + uy * o.t };
-        for (const [sg, k] of [[1, 'P'], [-1, 'N']]) { const q = { x: c.x - uy * sg * (w.t / 2 + .15), y: c.y + ux * sg * (w.t / 2 + .15) }, r = h.rooms.find(r => !r.outdoor && !r.hidden && inPoly(q, r.pts));
-          if (r?.trim === 'vagg') { fm = M(w['color' + k] || w.color || '#eeebe5', { roughness: .5 }); break; } } }
-      pickIt(B(g, f, Math.min(o.h, H), fz, fm, s + f / 2, Math.min(o.h, H) / 2, 0)); pickIt(B(g, f, Math.min(o.h, H), fz, fm, e - f / 2, Math.min(o.h, H) / 2, 0));
-      if (o.h <= H) pickIt(B(g, o.w, f, fz, fm, o.t, o.h - f / 2, 0));
+      // dörrkarmen delas på mitten: varje halva får samma färg som fodren på sin sida (dörrbladet behåller sin färg)
+      const L = wallLen(w), ux = (w.b.x - w.a.x) / L, uy = (w.b.y - w.a.y) / L, c = { x: w.a.x + ux * o.t, y: w.a.y + uy * o.t };
+      for (const [sg, k] of [[1, 'P'], [-1, 'N']]) { const q = { x: c.x - uy * sg * (w.t / 2 + .15), y: c.y + ux * sg * (w.t / 2 + .15) }, r = h.rooms.find(r => !r.outdoor && !r.hidden && inPoly(q, r.pts));
+        const km = r?.trim === 'vagg' ? M(w['color' + k] || w.color || '#eeebe5', { roughness: .5 }) : fm, z = sg * fz / 4;
+        pickIt(B(g, f, Math.min(o.h, H), fz / 2, km, s + f / 2, Math.min(o.h, H) / 2, z)); pickIt(B(g, f, Math.min(o.h, H), fz / 2, km, e - f / 2, Math.min(o.h, H) / 2, z));
+        if (o.h <= H) pickIt(B(g, o.w, f, fz / 2, km, o.t, o.h - f / 2, z)); }
       const lw = o.w - f * 2, lh = Math.min(o.h - f - .01, H - .01), hingeX = o.hinge === 'L' ? s + f : e - f, dir = o.hinge === 'L' ? 1 : -1;
       const pivot = new THREE.Group(); pivot.position.set(hingeX, 0, 0); g.add(pivot);
       let leaf;
