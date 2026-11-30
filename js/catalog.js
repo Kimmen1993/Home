@@ -1,5 +1,5 @@
 // Allt som går att placera. Mått i meter. Fronten pekar mot +y (lokalt).
-// c2 = namn på andra färgen. snap = lägger sig mot vägg. dev = smart enhet. ceil = sitter i taket.
+// c2 = namn på andra färgen. fo = standardval i it.o (t.ex. fack i en elkombination, nerifrån och upp). snap = lägger sig mot vägg. dev = smart enhet. ceil = sitter i taket.
 export const CATS = [
   ['oppningar', 'Dörrar & fönster', '🚪'],
   ['kok', 'Kök', '🍳'],
@@ -9,6 +9,7 @@ export const CATS = [
   ['ljus', 'Belysning', '💡'],
   ['media', 'Media', '📺'],
   ['inredning', 'Inredning', '🖼️'],
+  ['el', 'El', '🔌'],
   ['ute', 'Utomhus', '🌳'],
   ['trappor', 'Trappor', '🪜'],
 ];
@@ -92,6 +93,10 @@ export const ITEMS = {
   handdukstork:{ cat: 'inredning', name: 'Handdukstork', icon: '♨️', w: .5, d: .1, h: 1.0, elev: .3, color: '#c8ccd0', snap: 1 },
   tavla:       { cat: 'inredning', name: 'Tavla', icon: '🖼️', w: .8, d: .03, h: .6, elev: 1.25, color: '#1f2328', color2: '#c96f4a', c2: 'Motiv', snap: 1 },
   hylla:       { cat: 'inredning', name: 'Vägghylla', icon: '➖', w: .9, d: .22, h: .03, elev: 1.4, color: '#9a7550', snap: 1 },
+  uttag:       { cat: 'el', name: 'Vägguttag', icon: '🔌', w: .086, d: .012, h: .086, elev: .25, color: '#f6f6f3', snap: 1, fo: { fack: ['uttag'] } },
+  brytare:     { cat: 'el', name: 'Strömbrytare', icon: '🔘', w: .086, d: .012, h: .086, elev: .95, color: '#f6f6f3', snap: 1, fo: { fack: ['knapp'] } },
+  takuttag:    { cat: 'el', name: 'Takuttag', icon: '⚪', w: .1, d: .1, h: .03, ceil: 1, color: '#f6f6f3' },
+  lucka:       { cat: 'el', name: 'Lucka i vägg', icon: '⬜', w: .235, d: .01, h: .23, elev: .335, color: '#f4f4f2', snap: 1 },
   brandvarnare:{ cat: 'inredning', name: 'Brandvarnare', icon: '🔴', w: .11, d: .11, h: .04, ceil: 1, color: '#f4f4f2' },
   vagglampa:   { cat: 'ute', name: 'Vägglampa ute', icon: '💡', w: .16, d: .18, h: .3, elev: 2.0, color: '#1f2328', dev: 'light', snap: 1 },
   trappa:      { cat: 'trappor', name: 'Rak trappa', icon: '🪜', w: .9, d: 3.4, h: 2.8, color: '#9a7550', color2: '#1f2328', c2: 'Räcke', snap: 1 },

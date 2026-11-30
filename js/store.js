@@ -1,6 +1,6 @@
 // Datamodell, sparning, ångra och mallar.
-import { ITEMS, OPENINGS } from './catalog.js?v=1794926502';
-import { furnKey, ensureFurn, syncF } from './furnbridge.js?v=1794926502';
+import { ITEMS, OPENINGS } from './catalog.js?v=1795918417';
+import { furnKey, ensureFurn, syncF } from './furnbridge.js?v=1795918417';
 
 export const uid = () => Math.random().toString(36).slice(2, 10);
 const KEY = 'hemma.v1';

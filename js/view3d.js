@@ -7,11 +7,11 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import { S, home, emit, commit, snapToWall, findWall, makeItem, makeOpening, wallLen, roomAt, inPoly, proj, levelView, trackAt, panelS, curtainParts } from './store.js?v=1794926502';
-import { ITEMS, OPENINGS } from './catalog.js?v=1794926502';
-import { lightRGB, power } from './ljus.js?v=1794926502';
-import { furnKey, buildF, onTopElev } from './furnbridge.js?v=1794926502';
-import { insideSign } from './plan2d.js?v=1794926502';
+import { S, home, emit, commit, snapToWall, findWall, makeItem, makeOpening, wallLen, roomAt, inPoly, proj, levelView, trackAt, panelS, curtainParts } from './store.js?v=1795918417';
+import { ITEMS, OPENINGS } from './catalog.js?v=1795918417';
+import { lightRGB, power } from './ljus.js?v=1795918417';
+import { furnKey, buildF, onTopElev } from './furnbridge.js?v=1795918417';
+import { insideSign } from './plan2d.js?v=1795918417';
 
 export function createView(host, api) {
   const renderer = new THREE.WebGLRenderer({ antialias: true });
@@ -364,6 +364,19 @@ export function createView(host, api) {
         let sd = 11; const Rr = () => (sd = (sd * 16807) % 2147483647) / 2147483647; const cols = ['#7a2e2e', '#2e4a7a', '#c9a227', '#ddd6c8', '#2f5d50'];
         let x = -w / 2 + .05; while (x < w / 2 - .25) { const bw = .03 + Rr() * .03, bh = .16 + Rr() * .08; B(g, bw, bh, d * .7, cols[(Rr() * 5) | 0], x, h + bh / 2, 0); x += bw + .004; }
         const v = C(g, .05, .04, .12, '#c9c2b6', w / 2 - .12, h + .06, 0, 12); break; }
+      case 'uttag': case 'brytare': {   // Schneider Exxact-stil: vit ram, fack staplade nerifrån och upp
+        const fack = it.o?.fack || [it.type === 'uttag' ? 'uttag' : 'knapp'], pitch = .071, pm = M(c, { roughness: .35 }), ins = M(shade(c, .9), { roughness: .5 });
+        B(g, w, h, d * .5, pm, 0, h / 2, -d * .25); B(g, w - .008, h - .008, d * .5, pm, 0, h / 2, d * .25);
+        fack.forEach((f, i) => { const cy = .043 + i * pitch, z = d / 2;
+          if (f === 'uttag') { const r = C(g, .02, .02, .004, ins, 0, cy, z, 32); r.rotation.x = Math.PI / 2; r.position.set(0, cy, z);
+            for (const sx of [-1, 1]) { const hl = C(g, .0026, .0026, .003, M('#1b1b1b'), 0, 0, 0, 12); hl.rotation.x = Math.PI / 2; hl.position.set(sx * .0095, cy, z + .001); }
+            for (const sy of [-1, 1]) B(g, .009, .003, .003, metalM(), 0, cy + sy * .017, z + .0005); }
+          else if (f === 'knapp' || f === 'dubbelknapp') { B(g, .058, .058, .005, M(c, { roughness: .28 }), 0, cy, z + .0015);
+            if (f === 'dubbelknapp') B(g, .0012, .058, .0055, M(shade(c, .8)), 0, cy, z + .0016); } });
+        break; }
+      case 'takuttag': { C(g, w / 2, w / 2, h * .7, M(c, { roughness: .4 }), 0, h * .3, 0, 28); C(g, .008, .008, h * .3, M('#bdbdbd'), 0, 0, 0, 10); break; }
+      case 'lucka': { B(g, w, h, d, M(c, { roughness: .4 }), 0, h / 2, 0); for (const [lw, lh, lx, ly] of [[w - .02, .002, 0, .01], [w - .02, .002, 0, h - .01], [.002, h - .02, -w / 2 + .01, h / 2], [.002, h - .02, w / 2 - .01, h / 2]])
+        B(g, lw, lh, .002, M(shade(c, .82)), lx, ly, d / 2 + .001); break; }
       case 'brandvarnare': { C(g, w / 2, w / 2, h, c, 0, h / 2, 0, 20); const led = new THREE.Mesh(new THREE.SphereGeometry(.006, 6, 6), M('#ff2222', { emissive: 0xff2222, emissiveIntensity: 2 })); led.position.set(.02, -.001, 0); g.add(led); break; }
       case 'gran': { C(g, .1, .15, h * .2, '#4a3020', 0, h * .1, 0, 8);
         for (let i = 0; i < 4; i++) { const r = w / 2 * (1 - i * .2), ch = h * .38, m = new THREE.Mesh(new THREE.ConeGeometry(r, ch, 9), M(shade(c, .9 + i * .06), { flatShading: true, roughness: .9 }));

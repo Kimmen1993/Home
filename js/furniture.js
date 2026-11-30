@@ -4,8 +4,8 @@ import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { mergeVertices, mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { Reflector } from 'three/addons/objects/Reflector.js';
-import { PARTS as BPARTS, frontOf } from './bygg.js?v=1794926502';
-import { makeMat, worldUV, MATS } from './materials.js?v=1794926502';
+import { PARTS as BPARTS, frontOf } from './bygg.js?v=1795918417';
+import { makeMat, worldUV, MATS } from './materials.js?v=1795918417';
 
 // ---------- byggklossar ----------
 let G = null;   // gruppen som byggs just nu
@@ -258,24 +258,37 @@ export const KMODS = {
   ugnstorn:   { name: 'Ugnstorn',       icon: '♨️', w: .6, tall: 1 },
   kylfri:     { name: 'Kyl, fristående', icon: '🧊', w: .7, tall: 1 },
   oppen:      { name: 'Öppen hylla',    icon: '▭', w: .4 },
+  passbit:    { name: 'Passbit',        icon: '▏', w: .05 },
+  hall:       { name: 'Lådor med häll', icon: '🔥', w: .6 },
+  kylnisch:   { name: 'Kyl/frys fristående i nisch', icon: '🧊', w: .6, tall: 1 },
 };
-export const KWIDTHS = [.2, .3, .4, .5, .6, .7, .8, .9, 1.0];
+export const KWIDTHS = [.05, .1, .15, .2, .3, .4, .5, .6, .7, .8, .9, 1.0];
 function kitchen(it, o, M) {
   const D = it.d, back = -D / 2, CH = o.bankH || .9, ct = o.bankT || .03, pl = o.sockel || .1;
   const cabD = .58, frontZ = back + cabD, top = o.toppH || 2.2, upY = CH + (o.overGap || .55), upD = .37;
   const W = o.mods.reduce((s, m) => s + m.w, 0); let x = -W / 2;
   const segs = []; let seg = null;
   const steel = makeMat('rostfritt'), blackGlass = new THREE.MeshPhysicalMaterial({ color: '#0b0b0c', roughness: .05, metalness: 0, clearcoat: 1 });
+  const isTall = j => !!(o.mods[j] && (KMODS[o.mods[j].t] || {}).tall);
   o.mods.forEach((m, i) => {
     const K = KMODS[m.t] || KMODS.lucka, w = m.w, cx = x + w / 2, hinge = i % 2 ? 1 : -1;
+    if (m.t === 'passbit' && (m.full ?? (isTall(i - 1) || isTall(i + 1) || !o.mods.some(q => !(KMODS[q.t] || {}).tall && q.t !== 'passbit')))) {   // passbit i högskåpsrad: hel höjd
+      seg = null; box(w, pl, cabD - .05, M.sockel, cx, 0, back + (cabD - .05) / 2); box(w - .002, top - pl, .019, M.front, cx, pl, frontZ - .0095); x += w; return; }
     if (K.tall) {
       seg = null;
       if (m.t === 'kylfri') { box(w - .01, 2.0, .66, steel, cx, .01, back + .34, .02);
         box(w - .02, .006, .002, dark(), cx, 1.25, back + .672); for (const [y0, h] of [[.05, 1.18], [1.26, .72]]) cyl(.009, .009, h * .6, steel, cx - w / 2 + .07, y0 + h * .2, back + .7, 12);
         x += w; return; }
-      box(w, pl, cabD - .05, M.sockel, cx, 0, back + (cabD - .05) / 2);
-      box(w - .002, top - pl, cabD, M.stomme, cx, pl, back + cabD / 2);
-      if (m.t === 'hogskap') { door(o, M, w, 1.4 - pl, cx, pl, frontZ, hinge, 'top'); door(o, M, w, top - 1.4, cx, 1.4, frontZ, hinge, 'bottom'); }
+      if (m.t !== 'kylnisch') { box(w, pl, cabD - .05, M.sockel, cx, 0, back + (cabD - .05) / 2); box(w - .002, top - pl, cabD, M.stomme, cx, pl, back + cabD / 2); }
+      if (m.t === 'hogskap') { const sp = m.topp || 1.4; door(o, M, w, sp - pl, cx, pl, frontZ, hinge, m.topp ? 'mid' : 'top'); door(o, M, w, top - sp, cx, sp, frontZ, hinge, 'bottom'); }
+      if (m.t === 'kylnisch') {   // fristående kyl/frys i nisch, galler och skåp ovanför
+        const kh = m.kylH || 1.86, white = makeMat('lack', m.kylFarg || '#f5f5f2'), kz = frontZ - .63 + .02;
+        box(w - .006, kh, .61, white, cx, .012, kz + .305, .015);
+        box(w - .02, .004, .003, dark(), cx, .012 + kh * .62, kz + .612);
+        for (const [y0, hh] of [[.06, kh * .56], [kh * .64, kh * .3]]) { const hb = cyl(.009, .009, hh * .55, makeMat('rostfritt'), cx - w / 2 + .05, .012 + y0 + hh * .2, kz + .64, 12); }
+        const gy = kh + .03, cy0 = gy + .07; box(w - .002, top - cy0, cabD, M.stomme, cx, cy0, back + cabD / 2);
+        box(w - .01, .065, .015, makeMat('matt', '#e9e9e6'), cx, gy, frontZ - .03); for (let k = 0; k < 7; k++) box(w - .04, .003, .002, dark(), cx, gy + .008 + k * .008, frontZ - .021);
+        door(o, M, w, top - cy0, cx, cy0, frontZ, hinge, 'bottom'); }
       if (m.t === 'kyl') { door(o, M, w, .8 - pl, cx, pl, frontZ, hinge, 'top'); door(o, M, w, top - .8, cx, .8, frontZ, hinge, 'bottom'); }
       if (m.t === 'ugnstorn') { drawer(o, M, w, .4, cx, pl, frontZ); drawer(o, M, w, .85 - pl - .4, cx, pl + .4, frontZ);
         oven(cx, .85, frontZ, w, .6, steel, blackGlass); oven(cx, 1.45, frontZ, w, .38, steel, blackGlass, true);
@@ -285,10 +298,13 @@ function kitchen(it, o, M) {
     if (!seg) { seg = { x0: x, x1: x, holes: [] }; segs.push(seg); } seg.x1 = x + w;
     if (m.t !== 'oppen') { box(w, pl, cabD - .05, M.sockel, cx, 0, back + (cabD - .05) / 2); box(w - .002, CH - ct - pl, cabD, M.stomme, cx, pl, back + cabD / 2); }
     const fh = CH - ct - pl - .003;
-    if (m.t === 'lador') { const hs = [.2, .33, .47].map(f => f * fh); let y = pl; for (const h of hs.reverse()) { drawer(o, M, w, h, cx, y, frontZ); y += h; } }
+    if (m.t === 'lador' || m.t === 'hall' || (m.t === 'disk' && m.lador)) { const hs = (m.t === 'disk' ? [.3, .7] : [.2, .33, .47]).map(f => f * fh); let y = pl; for (const h of hs.reverse()) { drawer(o, M, w, h, cx, y, frontZ); y += h; } }
+    if (m.t === 'passbit') box(w - .002, CH - ct - pl, .019, M.front, cx, pl, frontZ - .0095);
+    if (m.t === 'hall') { const hz = back + .03 + .635 / 2 + .01; box(Math.min(w - .03, .59), .006, .51, blackGlass, cx, CH, hz, .003);
+      for (const [dx, dz, r] of [[-.14, -.11, .1], [.14, -.11, .08], [-.14, .12, .08], [.14, .12, .1]]) { const ring = new THREE.Mesh(new THREE.RingGeometry(r - .004, r, 48), makeMat('matt', '#5a5a5a')); ring.rotation.x = -Math.PI / 2; ring.position.set(cx + dx, CH + .0065, hz + dz); G.add(ring); } }
     if (m.t === 'lucka') { if (w > .6) { door(o, M, w / 2, fh, cx - w / 4, pl, frontZ, -1); door(o, M, w / 2, fh, cx + w / 4, pl, frontZ, 1); } else door(o, M, w, fh, cx, pl, frontZ, hinge); }
     if (m.t === 'diskmaskin') door(o, M, w, fh, cx, pl, frontZ, 0, 'top');
-    if (m.t === 'disk') { if (w > .6) { door(o, M, w / 2, fh, cx - w / 4, pl, frontZ, -1); door(o, M, w / 2, fh, cx + w / 4, pl, frontZ, 1); } else door(o, M, w, fh, cx, pl, frontZ, hinge);
+    if (m.t === 'disk') { if (m.lador) {} else if (w > .6) { door(o, M, w / 2, fh, cx - w / 4, pl, frontZ, -1); door(o, M, w / 2, fh, cx + w / 4, pl, frontZ, 1); } else door(o, M, w, fh, cx, pl, frontZ, hinge);
       const sw = Math.min(w - .16, .7), sd = .4, sz = back + .03 + .635 / 2; seg.holes.push([cx - sw / 2, cx + sw / 2, sz - sd / 2, sz + sd / 2]);
       const bm = M.ho; box(sw, .004, sd, bm, cx, CH - .2, sz); box(sw, .2, .004, bm, cx, CH - .2, sz - sd / 2); box(sw, .2, .004, bm, cx, CH - .2, sz + sd / 2);
       box(.004, .2, sd, bm, cx - sw / 2, CH - .2, sz); box(.004, .2, sd, bm, cx + sw / 2, CH - .2, sz); cyl(.025, .025, .003, dark(), cx, CH - .197, sz, 20);
@@ -301,10 +317,16 @@ function kitchen(it, o, M) {
       for (const [dx, dz, r] of [[-.14, -.11, .1], [.14, -.11, .08], [-.14, .12, .08], [.14, .12, .1]]) { const ring = new THREE.Mesh(new THREE.RingGeometry(r - .004, r, 48), makeMat('matt', '#5a5a5a')); ring.rotation.x = -Math.PI / 2; ring.position.set(cx + dx * w / .6, CH + .0065, hz + dz); G.add(ring); } }
     if (m.t === 'oppen') { box(w, CH - ct, .018, M.stomme, cx, 0, back + .009); for (const y of [0, .35, .7]) box(w - .02, .018, cabD - .02, M.stomme, cx, y, back + cabD / 2); box(.018, CH - ct, cabD, M.stomme, cx - w / 2 + .009, 0, back + cabD / 2); box(.018, CH - ct, cabD, M.stomme, cx + w / 2 - .009, 0, back + cabD / 2); }
     // överskåp / fläkt
+    const cook = m.t === 'spis' || m.t === 'hall';
     if (o.overskap || m.t === 'spis') {
-      if (m.t === 'spis' && o.flakt !== 'ingen') {
+      if (cook && o.flakt === 'skap' && o.overskap) {   // utdragbar fläkt under ett vanligt överskåp
+        const fh2 = .07; box(w - .002, top - upY - fh2, upD, M.stomme, cx, upY + fh2, back + upD / 2); door(o, M, w, top - upY - fh2, cx, upY + fh2, back + upD, hinge, 'bottom');
+        box(w - .006, fh2, upD - .01, M.stomme, cx, upY, back + (upD - .01) / 2); const fr = box(w - .006, fh2 - .004, .019, M.front, cx, upY + .002, back + upD - .019);
+        handle(o.handtag, M.handtag, cx, upY + fh2 / 2, back + upD, false, Math.min(.32, w * .5));
+      } else if (cook && o.flakt !== 'ingen') {
         if (o.flakt === 'vagg') { box(Math.max(w, .6), .07, .5, steel, cx, 1.62, back + .25, .004); box(.28, Math.max(2.45, top) - 1.69, .26, steel, cx, 1.69, back + .13); }
         else if (o.overskap) { box(w, top - 1.85, upD, M.stomme, cx, 1.85, back + upD / 2); door(o, M, w, top - 1.85, cx, 1.85, back + upD, hinge, 'bottom'); box(w - .01, .04, .3, steel, cx, 1.81, back + .15); }
+      } else if (o.overskap && m.t === 'passbit') { box(w - .002, top - upY, .019, M.front, cx, upY, back + upD - .0095);
       } else if (o.overskap) {
         box(w - .002, top - upY, upD, M.stomme, cx, upY, back + upD / 2);
         if (m.t === 'oppen') { for (const y of [upY, upY + (top - upY) / 2]) box(w - .02, .018, upD - .02, M.stomme, cx, y, back + upD / 2); }
@@ -313,7 +335,7 @@ function kitchen(it, o, M) {
         if (o.belysning) { const strip = box(w - .04, .008, .02, glow('#fff1d8'), cx, upY - .009, back + upD - .04); strip.userData.lamp = 1; }
       }
     }
-    if (o.stank && M.stank) { let ts = CH + .6; if (m.t === 'spis' && o.flakt === 'vagg') ts = 1.62; else if (o.overskap) ts = m.t === 'spis' && o.flakt === 'inbyggd' ? 1.81 : upY;
+    if (o.stank && M.stank) { let ts = CH + .6; if (cook && o.flakt === 'vagg') ts = 1.62; else if (o.overskap) ts = cook && o.flakt === 'inbyggd' ? 1.81 : upY;
       box(w, ts - CH, .008, M.stank, cx, CH, back + .004); }
     x += w;
   });
@@ -998,7 +1020,7 @@ const KITCHEN_OPTS = [
   { k: 'frontstil', t: 'sel', label: 'Luckor', v: 'slat', o: FRONT_STYLES },
   { k: 'handtag', t: 'sel', label: 'Handtag', v: 'bygel', o: HANDLES, if: o => o.frontstil !== 'greppfri' },
   { k: 'overskap', t: 'bool', label: 'Överskåp', v: true },
-  { k: 'flakt', t: 'sel', label: 'Köksfläkt', v: 'vagg', o: [['vagg', 'Väggfläkt'], ['inbyggd', 'Inbyggd'], ['ingen', 'Ingen']] },
+  { k: 'flakt', t: 'sel', label: 'Köksfläkt', v: 'vagg', o: [['vagg', 'Väggfläkt'], ['inbyggd', 'Inbyggd'], ['skap', 'Utdragbar under överskåp'], ['ingen', 'Ingen']] },
   { k: 'stank', t: 'bool', label: 'Stänkskydd', v: true },
   { k: 'belysning', t: 'bool', label: 'Bänkbelysning', v: true, if: o => o.overskap },
   { k: 'bankT', t: 'sel', label: 'Bänkskiva, tjocklek', v: .03, o: [[.012, '12 mm'], [.02, '20 mm'], [.03, '30 mm'], [.04, '40 mm']] },
