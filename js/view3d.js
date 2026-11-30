@@ -7,11 +7,11 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import { S, home, emit, commit, snapToWall, findWall, makeItem, makeOpening, wallLen, roomAt, inPoly, proj, levelView, trackAt, panelS, curtainParts } from './store.js?v=1796056515';
-import { ITEMS, OPENINGS } from './catalog.js?v=1796056515';
-import { lightRGB, power } from './ljus.js?v=1796056515';
-import { furnKey, buildF, onTopElev } from './furnbridge.js?v=1796056515';
-import { insideSign } from './plan2d.js?v=1796056515';
+import { S, home, emit, commit, snapToWall, findWall, makeItem, makeOpening, wallLen, roomAt, inPoly, proj, levelView, trackAt, panelS, curtainParts } from './store.js?v=1796063283';
+import { ITEMS, OPENINGS } from './catalog.js?v=1796063283';
+import { lightRGB, power } from './ljus.js?v=1796063283';
+import { furnKey, buildF, onTopElev } from './furnbridge.js?v=1796063283';
+import { insideSign } from './plan2d.js?v=1796063283';
 
 export function createView(host, api) {
   const renderer = new THREE.WebGLRenderer({ antialias: true });
@@ -39,6 +39,8 @@ export function createView(host, api) {
   composer.addPass(new RenderPass(scene, cam));
   const gtao = new GTAOPass(scene, cam, 1, 1); gtao.blendIntensity = .85;
   gtao.updateGtaoMaterial({ radius: .4, distanceExponent: 1.5, thickness: 1, scale: 1.2, samples: 12 });
+  // båda sidor av tunna ytor (gardiner, tyg) måste ritas, annars syns saker bakom tyget som mörka fläckar
+  if (gtao.normalMaterial) gtao.normalMaterial.side = THREE.DoubleSide;
   composer.addPass(gtao); composer.addPass(new OutputPass());
   const envK = () => S.day ? .5 : .06;
   const setEnv = root => root.traverse(o => { const m = o.material; if (!m) return; for (const x of Array.isArray(m) ? m : [m]) if ('envMapIntensity' in x && !x.userData?.ownEnv) x.envMapIntensity = envK(); });
@@ -108,6 +110,7 @@ export function createView(host, api) {
       panels.push({ g: pg, sx }); }
     return { panels, sides: sides.length };
   }
+  const ROWS = 10;
   // Gardin på skena: tyget följer skenans form (även runt hörn). Varje längd är förankrad i sin ytterkant.
   function trackFabric(g, pts, L, o, cparts, ph) {
     const c = o.color || '#d8cfc0', fabric = o.fabric || 'tjock', pat = o.pattern || 'enfargad', folds = o.folds || 'veck';
@@ -115,19 +118,57 @@ export function createView(host, api) {
     const fm = new THREE.MeshStandardMaterial({ color: tex ? 0xffffff : new THREE.Color(fabric === 'mork' ? shade(c, .8) : c), map: tex, roughness: 1, side: THREE.DoubleSide,
       transparent: fabric === 'tunn', opacity: fabric === 'tunn' ? .5 : 1 });
     const amp = folds === 'raka' ? .004 : folds === 'wave' ? .05 : .025, perM = folds === 'wave' ? 4 : 7, meshes = [], parts = [];
-    for (const cp of cparts) {
-      const geo = new THREE.PlaneGeometry(1, ph, 60, 1), base = Array.from({ length: geo.attributes.position.count }, (_, i) => geo.attributes.position.getX(i) + .5);
+    for (const cp of cparts) { const j = (g.userData.nparts = (g.userData.nparts || 0) + 1) - 1;
+      const geo = new THREE.PlaneGeometry(1, ph, 60, ROWS), base = Array.from({ length: geo.attributes.position.count }, (_, i) => geo.attributes.position.getX(i) + .5);
       const m = new THREE.Mesh(geo, fm); m.position.y = ph / 2; m.castShadow = fabric !== 'tunn'; m.receiveShadow = true; g.add(m); meshes.push(m);
       if (tex) { const uv = geo.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * cp.closed * 3, uv.getY(i) * ph * 3); }
-      parts.push({ geo, base, ...cp, nf: perM * cp.closed });
+      parts.push({ geo, base, ...cp, nf: perM * cp.closed, lay: [0, .014, -.014][j % 3], ph: j * 1.3 });   // varje längd i sitt eget lager, så att de inte flimrar mot varandra
     }
     return { meshes, parts, pts, L, amp };
   }
   function updateTrackFabric(tr) {
+    const lim = tr.lim, A = tr.amp * (1.6 - .6 * tr.cur);
     for (const pt of tr.parts) { const pos = pt.geo.attributes.position, len = pt.open + (pt.closed - pt.open) * tr.cur;
       for (let i = 0; i < pos.count; i++) { const u = pt.base[i], s = Math.max(0, Math.min(tr.L, pt.anchor + pt.dir * u * len)), at = trackAt(tr.pts, s);
-        const off = Math.sin(u * pt.nf * Math.PI * 2) * tr.amp * (1.6 - .6 * tr.cur); pos.setX(i, at.x - at.uy * off); pos.setZ(i, at.y + at.ux * off); }
+        let off = pt.lay + Math.sin(u * pt.nf * Math.PI * 2 + pt.ph) * A;
+        if (lim) { // tyget får inte gå in i soffor, element, fönsterbänkar eller väggen: vecken flyttas eller trycks ihop där det är trångt
+          const k = Math.max(0, Math.min(lim.n - 1, Math.round(s / lim.step))) * (ROWS + 1) + Math.floor(i / 61), lo = lim.lo[k] + .006, hi = lim.hi[k] - .006, w = Math.sin(u * pt.nf * Math.PI * 2 + pt.ph);
+          if (hi - lo >= 2 * A) { const c = Math.max(lo + A, Math.min(hi - A, pt.lay)); off = c + w * A; } else off = (lo + hi) / 2 + w * Math.max(.002, (hi - lo) / 2);
+          off *= lim.sg; }
+        pos.setX(i, at.x - at.uy * off); pos.setZ(i, at.y + at.ux * off); }
       pos.needsUpdate = true; pt.geo.computeVertexNormals(); pt.geo.computeBoundingSphere(); }
+  }
+  // Hur långt tyget får gå bakåt (mot väggen) och framåt (in i rummet) längs skenan, var 2:a cm.
+  // Saker som står närmast rummet (soffa, bord) begränsar framåt, saker mot väggen (element, fönsterbänk, själva väggen) bakåt.
+  // Tyget delas i ROWS band på höjden, så att en soffa bara trycker ihop tyget i soffans höjd.
+  function trackLimits(h, it, pts, L, ph) {
+    const step = .02, n = Math.max(2, Math.ceil(L / step) + 1), lo = new Float32Array(n * (ROWS + 1)).fill(-.25), hi = new Float32Array(n * (ROWS + 1)).fill(.25), ox = it.x, oy = it.y;
+    const rowY = Array.from({ length: ROWS + 1 }, (_, r) => (it.elev || 0) + ph * (1 - r / ROWS));
+    const mid = trackAt(pts, L / 2), probe = sg => roomAt(h, { x: ox + mid.x - mid.uy * .45 * sg, y: oy + mid.y + mid.ux * .45 * sg }) ? 1 : 0;
+    const sg = probe(1) >= probe(-1) ? 1 : -1, rects = [];
+    const xs = pts.map(p => p.x + ox), ys = pts.map(p => p.y + oy), bx0 = Math.min(...xs) - 1, bx1 = Math.max(...xs) + 1, by0 = Math.min(...ys) - 1, by1 = Math.max(...ys) + 1;
+    const near = (x, y, r) => x + r > bx0 && x - r < bx1 && y + r > by0 && y - r < by1;
+    for (const o of h.items) { const T = ITEMS[o.type]; if (!T || o === it || T.ceil || ['skena', 'gardin', 'matta', 'golvmatta'].includes(o.type) || (o.h || 0) < .04 || (o.elev || 0) > curCeil - .2) continue;
+      const r = Math.hypot(o.w, o.d) / 2; if (!near(o.x, o.y, r)) continue; const a = (o.rot || 0) * Math.PI / 180;
+      rects.push({ x: o.x, y: o.y, c: Math.cos(a), s: Math.sin(a), hw: o.w / 2, hd: o.d / 2, y0: (o.elev || 0) - ph / ROWS, y1: (o.elev || 0) + (o.h || 0) + ph / ROWS }); }   // ett band extra, tyget mellan banden är rakt
+    // en annan gardinskena bredvid (t.ex. tunn + tung gardin): varje gardin håller sig på sin sida av mittlinjen mellan skenorna
+    const segD = (x, y) => { let best = 9; for (let i = 0; i < pts.length - 1; i++) { const ax = pts[i].x + ox, ay = pts[i].y + oy, bx = pts[i + 1].x + ox, by = pts[i + 1].y + oy, l2 = (bx - ax) ** 2 + (by - ay) ** 2 || 1e-9;
+      const t = Math.max(0, Math.min(1, ((x - ax) * (bx - ax) + (y - ay) * (by - ay)) / l2)); best = Math.min(best, Math.hypot(x - ax - (bx - ax) * t, y - ay - (by - ay) * t)); } return best; };
+    for (const o of h.items) { if (o === it || o.type !== 'skena' || !o.pts || !(o.panels || []).length) continue;
+      for (let i = 0; i < o.pts.length - 1; i++) { const a = o.pts[i], b = o.pts[i + 1], Ls = Math.hypot(b.x - a.x, b.y - a.y); if (Ls < .05) continue; const cx = (a.x + b.x) / 2, cy = (a.y + b.y) / 2, d = segD(cx, cy);
+        if (d > .4 || d < .01 || !near(cx, cy, Ls / 2)) continue; rects.push({ x: cx, y: cy, c: (b.x - a.x) / Ls, s: (b.y - a.y) / Ls, hw: Ls / 2, hd: d / 2, y0: -1, y1: 99 }); } }
+    for (const w of h.walls) { if (w.virtual) continue; const Lw = Math.hypot(w.b.x - w.a.x, w.b.y - w.a.y); if (Lw < .05) continue; const cx = (w.a.x + w.b.x) / 2, cy = (w.a.y + w.b.y) / 2;
+      if (!near(cx, cy, Lw / 2 + .3)) continue; rects.push({ x: cx, y: cy, c: (w.b.x - w.a.x) / Lw, s: (w.b.y - w.a.y) / Lw, hw: Lw / 2, hd: (w.t || .1) / 2 + .03, wall: true, y0: -1, y1: 99 }); }
+    for (let i = 0; i < n; i++) { const at = trackAt(pts, Math.min(L, i * step)), px = at.x + ox, py = at.y + oy, dx = -at.uy * sg, dy = at.ux * sg;
+      for (const r of rects) { // strålen från skenan vinkelrätt ut mot rektangeln (i rektangelns egna axlar)
+        const lx = (px - r.x) * r.c + (py - r.y) * r.s, ly = -(px - r.x) * r.s + (py - r.y) * r.c, vx = dx * r.c + dy * r.s, vy = -dx * r.s + dy * r.c;
+        let t0 = -1e9, t1 = 1e9, ok = true;
+        for (const [p, v, e] of [[lx, vx, r.hw], [ly, vy, r.hd]]) { if (Math.abs(v) < 1e-9) { if (Math.abs(p) > e) { ok = false; break; } continue; }
+          let a = (-e - p) / v, b = (e - p) / v; if (a > b) [a, b] = [b, a]; t0 = Math.max(t0, a); t1 = Math.min(t1, b); }
+        if (!ok || t0 > t1 || t1 < -.5 || t0 > .5) continue;
+        const front = !r.wall && (t0 + t1) / 2 > 0;
+        for (let k = 0; k <= ROWS; k++) { if (rowY[k] < r.y0 || rowY[k] > r.y1) continue; const j = i * (ROWS + 1) + k; if (front) hi[j] = Math.min(hi[j], t0); else lo[j] = Math.max(lo[j], t1); } } }
+    return { lo, hi, n, step, sg };
   }
   function curtainTex(pat, color) { const k = 'C' + pat + color; if (texCache.has(k)) return texCache.get(k);
     const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'); g.fillStyle = color; g.fillRect(0, 0, 64, 64);
@@ -445,7 +486,8 @@ export function createView(host, api) {
         for (let i = 0; i < pts.length - 1; i++) { const a = pts[i], b = pts[i + 1], L = Math.hypot(b.x - a.x, b.y - a.y); const m = B(g, L + .03, .03, .06, tc, (a.x + b.x) / 2, hh - .015, (a.y + b.y) / 2); m.rotation.y = -Math.atan2(b.y - a.y, b.x - a.x); }
         ref.tracks = [];
         const L = pts.slice(1).reduce((a, b, i) => a + Math.hypot(b.x - pts[i].x, b.y - pts[i].y), 0);
-        for (const p of it.panels || []) { const tr = trackFabric(g, pts, L, p, curH ? curtainParts(curH, it, p).map(q => ({ ...q, anchor: q.anchor })) : [], hh - .06);
+        const lim = curH ? trackLimits(curH, it, pts, L, hh - .06) : null;
+        for (const p of it.panels || []) { const tr = trackFabric(g, pts, L, p, curH ? curtainParts(curH, it, p).map(q => ({ ...q, anchor: q.anchor })) : [], hh - .06); tr.lim = lim;
           tr.meshes.forEach(m => m.userData.pick = { type: 'panel', id: it.id, pid: p.id }); tr.pid = p.id; tr.cur = tr.target = p.pos || 0; updateTrackFabric(tr); ref.tracks.push(tr); }
         break; }
       case 'element': { const n = Math.max(4, Math.round(w / .05));
@@ -808,14 +850,14 @@ export function createView(host, api) {
     for (const id in refs.items) { const r = refs.items[id]; if (r.target === undefined) continue;
       if ((r.curtains || r.tracks) && Math.abs(r.target - r.cur) > .002) shadowDirty = true;
       r.cur += (r.target - r.cur) * k; const v = r.cur, dev = ITEMS[r.it.type].dev;
-      if (r.hatch) { r.hatch.rotation.x = v * 1.83; shadowDirty = true; }
+      if (r.hatch && Math.abs(r.hatch.rotation.x - v * 1.83) > 1e-4) { r.hatch.rotation.x = v * 1.83; shadowDirty = true; }
       if (r.light) { r.light.intensity = v * (r.power || 10); if (r.rgb) r.light.color.setRGB(...r.rgb); }
       if (r.flights) r.flights.forEach(L => L.intensity = v * (L.userData.power || 1) * (L.isSpotLight ? 40 : 7));
       if (r.fglows) r.fglows.forEach(m => m.emissiveIntensity = v * 2.2);
       if (r.bulb) { if (r.rgb) r.bulb.material.emissive.setRGB(...r.rgb); else r.bulb.material.emissive.setRGB(1, .72, .42); r.bulb.material.emissiveIntensity = v * 3; r.bulb.material.color.setScalar(v > .05 ? 1 : .45); }
       if (r.shade) { r.shade.material.emissive.setRGB(1, .7, .4); r.shade.material.emissiveIntensity = v * .9; }
       if (r.screen) { const m = r.screen.material; if (v > .05 && !m.emissiveMap) { m.emissiveMap = tvScreen(); m.emissive.set(0xffffff); m.needsUpdate = true; } m.emissiveIntensity = v * 1.2; }
-      if (r.tracks) r.tracks.forEach(tr => { const old = tr.cur; tr.cur += (tr.target - tr.cur) * k; if (Math.abs(tr.cur - old) > 1e-4 || tr.dirty) { tr.dirty = false; updateTrackFabric(tr); } });
+      if (r.tracks) r.tracks.forEach(tr => { const old = tr.cur; tr.cur += (tr.target - tr.cur) * k; if (Math.abs(tr.cur - old) > 1e-4 || tr.dirty) { tr.dirty = false; updateTrackFabric(tr); shadowDirty = true; } });
       if (r.curtains) r.curtains.forEach(cp => { const full = r.single ? 1 : .5, min = r.single ? .2 : .12; cp.g.scale.x = (min + (full - min) * v) * r.cw; });
       if (r.cones) { const p = v > .5 ? 1 + Math.abs(Math.sin(now * 9)) * .12 : 1; r.cones.forEach(c => c.scale.set(p, 1, p)); }
     }

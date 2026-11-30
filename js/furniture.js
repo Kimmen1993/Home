@@ -4,8 +4,8 @@ import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { mergeVertices, mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { Reflector } from 'three/addons/objects/Reflector.js';
-import { PARTS as BPARTS, frontOf } from './bygg.js?v=1796056515';
-import { makeMat, worldUV, MATS } from './materials.js?v=1796056515';
+import { PARTS as BPARTS, frontOf } from './bygg.js?v=1796063283';
+import { makeMat, worldUV, MATS } from './materials.js?v=1796063283';
 
 // ---------- byggklossar ----------
 let G = null;   // gruppen som byggs just nu
