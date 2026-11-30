@@ -1,23 +1,23 @@
 // Hemma – kopplar ihop ritning, 3D, panelerna och smarta hemmet.
-import { showAlts, toggleAlt, altList, activeAlts, baseHome, captureAlts, saveHooks, flushSave, syncFromStorage, STORAGE_KEY, rawHome, addLevel, levelView, S, home, emit, on, load, save, commit, undo, redo, clearHistory, template, uid, movePoint, wallLen, nameOf, polyArea, roomAt, inPoly, makeItem, wallGap, insidePoint, trackProj, trackLen, panelS, migrate, splitWalls, mergeWalls, cleanWalls, wallSides, rebuildRooms, touchRooms } from './store.js?v=1796052961';
-import { CATS, ITEMS, OPENINGS, PALETTE, FLOORS, WALLMATS, HOME_TYPES } from './catalog.js?v=1796052961';
-import { createPlan } from './plan2d.js?v=1796052961';
-import { createView } from './view3d.js?v=1796052961';
-import { createHA } from './ha.js?v=1796052961';
-import { createSync, cfgFromHash, linkFor } from './sync.js?v=1796052961';
-import { detectPlan } from './autoplan.js?v=1796052961';
-import { openFoto } from './foto.js?v=1796052961';
-import { FURN, ELFA_SYS, elfaSys } from './furniture.js?v=1796052961';
-import { furnKey, ensureFurn, syncF, furnObj } from './furnbridge.js?v=1796052961';
-import { furnPanelHtml, bindFurnPanel } from './furnpanel.js?v=1796052961';
-import { PRESETS, findPreset, FAMILIES } from './presets.js?v=1796052961';
-import { arrange, arrangeAll, groupKind, setChairs, CHAIRS } from './groups.js?v=1796052961';
-import { checkHome } from './check.js?v=1796052961';
-import { openTakStudio, takList } from './tak.js?v=1796052961';
-import { openByggStudio } from './byggstudio.js?v=1796052961';
-import { lt as ljusLt, lumen, ljusText, TYPER } from './ljus.js?v=1796052961';
-import { byggList } from './bygg.js?v=1796052961';
-import { openElfaStudio } from './elfastudio.js?v=1796052961';
+import { showAlts, toggleAlt, altList, activeAlts, baseHome, captureAlts, saveHooks, flushSave, syncFromStorage, STORAGE_KEY, rawHome, addLevel, levelView, S, home, emit, on, load, save, commit, undo, redo, clearHistory, template, uid, movePoint, wallLen, nameOf, polyArea, roomAt, inPoly, makeItem, wallGap, insidePoint, trackProj, trackLen, panelS, migrate, splitWalls, mergeWalls, cleanWalls, wallSides, rebuildRooms, touchRooms } from './store.js?v=1796056515';
+import { CATS, ITEMS, OPENINGS, PALETTE, FLOORS, WALLMATS, HOME_TYPES } from './catalog.js?v=1796056515';
+import { createPlan } from './plan2d.js?v=1796056515';
+import { createView } from './view3d.js?v=1796056515';
+import { createHA } from './ha.js?v=1796056515';
+import { createSync, cfgFromHash, linkFor } from './sync.js?v=1796056515';
+import { detectPlan } from './autoplan.js?v=1796056515';
+import { openFoto } from './foto.js?v=1796056515';
+import { FURN, ELFA_SYS, elfaSys } from './furniture.js?v=1796056515';
+import { furnKey, ensureFurn, syncF, furnObj } from './furnbridge.js?v=1796056515';
+import { furnPanelHtml, bindFurnPanel } from './furnpanel.js?v=1796056515';
+import { PRESETS, findPreset, FAMILIES } from './presets.js?v=1796056515';
+import { arrange, arrangeAll, groupKind, setChairs, CHAIRS } from './groups.js?v=1796056515';
+import { checkHome } from './check.js?v=1796056515';
+import { openTakStudio, takList } from './tak.js?v=1796056515';
+import { openByggStudio } from './byggstudio.js?v=1796056515';
+import { lt as ljusLt, lumen, ljusText, TYPER } from './ljus.js?v=1796056515';
+import { byggList } from './bygg.js?v=1796056515';
+import { openElfaStudio } from './elfastudio.js?v=1796056515';
 
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -314,6 +314,8 @@ function itemPanel(it) {
       <label class="f" style="margin-top:8px">Upphängning</label>${opt('rod', it.rod || 'stang', [['stang', 'Stång'], ['skena', 'Skena'], ['tak', 'Takskena'], ['dold', 'Dold']])}
       <label class="f" style="margin-top:8px">Avstånd från väggen (cm)<input data-f="gap" data-u="cm" value="${cm(it.gap ?? it.d / 2)}"></label>${it.rod === 'tak' ? '<p class="note">Takskena: gardinen går automatiskt från taket ner till golvet.</p>' : ''}
       <label class="f" style="margin-top:8px">Fördragna: ${Math.round(curtainPos(it) * 100)}%<input type="range" min="0" max="100" value="${Math.round(curtainPos(it) * 100)}" data-cpos="${it.id}"></label>` : ''}
+    ${it.type === 'tvlucka' ? `<h3>TV-LUCKAN</h3><div class="btns"><button class="btn acc" data-act="test" style="flex:1;padding:12px">${it.state?.on ? '⬆ Fäll upp tv:n' : '📺 Fäll ned tv:n'}</button></div>
+      <p class="note">Luckan fälls 105° mot sängen. Du kan också klicka på luckan när du går runt i rummet.</p>` : ''}
     ${c.dev ? `<h3>SMART ENHET</h3>
       <label class="f">Koppling i Home Assistant<input data-f="entity" data-u="text" list="ents" value="${esc(it.entity)}" placeholder="${c.dev === 'light' ? 'light.vardagsrum' : c.dev === 'curtain' ? 'cover.gardiner (valfritt)' : 'media_player.tv'}"></label>
       <div class="btns"><button class="btn acc" data-act="test">${c.dev === 'curtain' ? (it.state?.on ? 'Dra ifrån' : 'Dra för') : it.state?.on ? 'Släck / stäng av' : 'Tänd / sätt på'}</button></div>

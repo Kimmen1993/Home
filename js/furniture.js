@@ -4,8 +4,8 @@ import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { mergeVertices, mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { Reflector } from 'three/addons/objects/Reflector.js';
-import { PARTS as BPARTS, frontOf } from './bygg.js?v=1796052961';
-import { makeMat, worldUV, MATS } from './materials.js?v=1796052961';
+import { PARTS as BPARTS, frontOf } from './bygg.js?v=1796056515';
+import { makeMat, worldUV, MATS } from './materials.js?v=1796056515';
 
 // ---------- byggklossar ----------
 let G = null;   // gruppen som byggs just nu
@@ -854,6 +854,7 @@ function sideboard(it, o, M) {
     return;
   }
   box(W, bh, D - .02, M.stomme, 0, y0, -.01, .003);
+  if (o.dyna) box(W, .08, D, makeMat('tyg', o.dyna), 0, H, 0, .02);   // sittdyna, t.ex. sammet
   const n = Math.max(2, Math.round(W / .6)), dw = W / n, fz = D / 2 - .02;
   for (let i = 0; i < n; i++) { const x = -W / 2 + dw / 2 + i * dw;
     if (o.front === 'oppen') { box(dw - .02, bh - .04, .004, dark(), x, y0 + .02, fz - .01); continue; }

@@ -7,11 +7,11 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
-import { S, home, emit, commit, snapToWall, findWall, makeItem, makeOpening, wallLen, roomAt, inPoly, proj, levelView, trackAt, panelS, curtainParts } from './store.js?v=1796052961';
-import { ITEMS, OPENINGS } from './catalog.js?v=1796052961';
-import { lightRGB, power } from './ljus.js?v=1796052961';
-import { furnKey, buildF, onTopElev } from './furnbridge.js?v=1796052961';
-import { insideSign } from './plan2d.js?v=1796052961';
+import { S, home, emit, commit, snapToWall, findWall, makeItem, makeOpening, wallLen, roomAt, inPoly, proj, levelView, trackAt, panelS, curtainParts } from './store.js?v=1796056515';
+import { ITEMS, OPENINGS } from './catalog.js?v=1796056515';
+import { lightRGB, power } from './ljus.js?v=1796056515';
+import { furnKey, buildF, onTopElev } from './furnbridge.js?v=1796056515';
+import { insideSign } from './plan2d.js?v=1796056515';
 
 export function createView(host, api) {
   const renderer = new THREE.WebGLRenderer({ antialias: true });
@@ -204,6 +204,37 @@ export function createView(host, api) {
   function extZ(g, sh, depth, mat, z0, bev = 0) { const m = new THREE.Mesh(new THREE.ExtrudeGeometry(sh, { depth: Math.max(.001, depth - 2 * bev), bevelEnabled: bev > 0, bevelThickness: bev, bevelSize: bev, bevelSegments: 5, curveSegments: 16 }), mat);
     m.position.z = z0 + bev; m.castShadow = m.receiveShadow = true; g.add(m); return m; }
   function extY(g, sh, h, mat, y0, bev = 0) { const m = extZ(g, sh, h, mat, 0, bev); m.rotation.x = -Math.PI / 2; m.position.set(0, y0 + bev, 0); return m; }
+  // Sängalkov enligt sovrum-3d.html: högskåp på båda sidor med nisch mot kudden (ek, LED, knappar), liggande skåp över sängen,
+  // akustikpanel med stående ribbor och läslampor i mässing på arm. Lokalt: väggen vid z = -d/2, x över rummets bredd.
+  function sangalkov(g, it, c) {
+    const W = it.w, D = it.d, H = it.h, cab = it.o?.skap || .65, nY0 = .62, nY1 = .98, z0 = -D / 2;
+    const lac = M(c, { roughness: .55 }), oak = M('#8a6a4a', { roughness: .6 }), felt = M('#1c2527', { roughness: 1 }), slat = M('#2b383b', { roughness: .92 });
+    const brass = M('#b08d57', { roughness: .35, metalness: .9 }), gap = M('#0b0f10'), glowM = new THREE.MeshBasicMaterial({ color: 0xfff1d8 }), btn = M('#151a1b', { roughness: .4 });
+    const zc = z0 + D / 2;
+    for (const [x0, x1, open] of [[-W / 2, -W / 2 + cab, 1], [W / 2 - cab, W / 2, -1]]) { const xc = (x0 + x1) / 2, wx = x1 - x0;
+      B(g, wx, nY0, D, lac, xc, nY0 / 2, zc); B(g, wx, H - nY1, D, lac, xc, (nY1 + H) / 2, zc);
+      const sideX = open > 0 ? x0 + .02 : x1 - .02;                                                       // nischens sida mot rummet
+      B(g, .04, nY1 - nY0, D, lac, sideX, (nY0 + nY1) / 2, zc); B(g, wx, nY1 - nY0, .04, lac, xc, (nY0 + nY1) / 2, z0 + D - .02);   // och fronten mot garderoben
+      B(g, wx - .06, .012, D - .06, oak, xc, nY0 + .006, zc - .01); B(g, .01, nY1 - nY0, D - .06, oak, sideX + open * .025, (nY0 + nY1) / 2, zc - .01); B(g, wx - .06, nY1 - nY0, .01, oak, xc, (nY0 + nY1) / 2, z0 + .02);
+      B(g, .004, H - .06, .004, gap, xc, H / 2, z0 + D + .001); B(g, wx - .04, .004, .004, gap, xc, 1.6, z0 + D + .001);   // skuggspalter på dörren
+      B(g, .01, .006, D - .08, glowM, open > 0 ? x1 - .03 : x0 + .03, nY1 - .012, zc - .01);              // LED i nischens överkant
+      B(g, .12, .03, .17, M('#7b3b2b', { roughness: .8 }), xc - open * .05, nY0 + .027, z0 + D - .22);    // bok
+      for (let i = 0; i < 4; i++) B(g, .008, .04, .04, btn, sideX + open * .031, nY1 - .09, z0 + D - .1 - i * .05);   // knappar på nischens innervägg
+      // läslampa på arm, från skåpets sida mot kudden
+      const xw = open > 0 ? x1 : x0, L = (xm, y, zm) => new THREE.Vector3(xw + open * zm, y, z0 + xm);
+      const P0 = L(.28, 1.14, .006), E = L(.30, 1.34, .10), Hh = L(.40, 1.30, .21), T = L(.90, .72, .43), ax = new THREE.Vector3().subVectors(T, Hh).normalize();
+      B(g, .012, .07, .07, brass, xw + open * .003, 1.14, z0 + .28);
+      const rod = (a, b) => { const dv = new THREE.Vector3().subVectors(b, a), m = new THREE.Mesh(new THREE.CylinderGeometry(.005, .005, dv.length(), 12), brass);
+        m.position.copy(a).addScaledVector(dv, .5); m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dv.clone().normalize()); m.castShadow = true; g.add(m); };
+      rod(P0, E); rod(E, Hh.clone().addScaledVector(ax, -.04));
+      const shd = new THREE.Mesh(new THREE.CylinderGeometry(.022, .04, .085, 24, 1, true), M('#b08d57', { roughness: .35, metalness: .9, side: THREE.DoubleSide }));
+      shd.position.copy(Hh); shd.quaternion.setFromUnitVectors(new THREE.Vector3(0, -1, 0), ax); shd.castShadow = true; g.add(shd); }
+    const bx0 = -W / 2 + cab, bx1 = W / 2 - cab, bw = bx1 - bx0;
+    B(g, bw, H - 1.55, .35, lac, 0, (1.55 + H) / 2, z0 + .175); B(g, bw - .02, .004, .004, gap, 0, 1.92, z0 + .351);   // liggande skåp över sängen
+    B(g, bw, 1.55 - 1.0, .02, felt, 0, 1.275, z0 + .01);                                                   // akustikpanel: filt och stående ribbor
+    for (let x = bx0 + .03; x < bx1 - .01; x += .045) B(g, .027, .55, .02, slat, x, 1.275, z0 + .03);
+    B(g, bw - .04, .006, .012, glowM, 0, 1.545, z0 + .33);                                                  // släpljus under skåpet, mot panelen
+  }
   function sonos(g, it, c) { const t = it.type, dark = isDark(c), solid = M(c, { roughness: .5 }), detail = M(dark ? '#0c0c0c' : '#b9b9b6', { roughness: .6 }), gr = grilleM(c);
     if (t === 'sonos_arcultra') { const W = 1.178, H = .075, D = .11, b = .028;
       extZ(g, rrect(W - 2 * b, H - 2 * b, .012, -(W - 2 * b) / 2, b), D, gr, -D / 2, b);                           // hela kroppen klädd i galler
@@ -357,6 +388,20 @@ export function createView(host, api) {
         scr.position.set(0, h / 2, -d / 2 + .039); g.add(scr); ref.screen = scr; break; }
       case 'tvbank': B(g, w, h - .1, d, c, 0, .1 + (h - .1) / 2, 0); for (let i = 0; i < 3; i++) B(g, w / 3 - .01, h - .14, .01, shade(c, 1.15), -w / 3 + i * w / 3, .12 + (h - .14) / 2, front + .001);
         for (const s of [-1, 1]) for (const t of [-1, 1]) B(g, .03, .1, .03, metalM(), s * (w / 2 - .05), .05, t * (d / 2 - .05)); break;
+      case 'takskiva': {   // svävande innertak: o.pts = takets form (plan, relativt saken), o.holes = hål (t.ex. för en lucka)
+        const pts = it.o?.pts || [], sh = new THREE.Shape(pts.map(p => new THREE.Vector2(p.x, -p.y)));
+        for (const hp of it.o?.holes || []) sh.holes.push(new THREE.Path(hp.map(p => new THREE.Vector2(p.x, -p.y))));
+        const m = new THREE.Mesh(new THREE.ExtrudeGeometry(sh, { depth: h, bevelEnabled: false }), M(c, { roughness: .95 })); m.rotation.x = -Math.PI / 2; m.receiveShadow = true; g.add(m); break; }
+      case 'tvlucka': {   // lucka i taket med 65" tv och soundbar på ovansidan; fälls ned 105° när tv:n är på
+        const P = new THREE.Group(); P.position.set(0, 0, -d / 2); g.add(P); ref.hatch = P;
+        B(P, w - .006, .013, d - .006, M(c, { roughness: .95 }), 0, .0065, d / 2);
+        const tvM = M('#0b0c0d', { roughness: .4, metalness: .2 }); B(P, 1.44, .03, .81, tvM, 0, .013 + .015, .03 + .405);
+        const scr = new THREE.Mesh(new THREE.PlaneGeometry(1.42, .79), new THREE.MeshStandardMaterial({ color: 0x050505, roughness: .15, metalness: .2 }));
+        scr.rotation.x = -Math.PI / 2; scr.position.set(0, .013 + .031, .03 + .405); P.add(scr); ref.screen = scr;
+        B(P, 1.15, .07, .11, M('#141617', { roughness: .8 }), 0, .013 + .035, .03 + .81 + .03 + .055);
+        for (const sx of [-1, 1]) B(g, .004, .004, d, M('#0b0f10'), sx * w / 2, 0, 0);   // skuggspalt runt luckan
+        P.rotation.x = (it.state?.on ? 1 : 0) * 1.83; break; }
+      case 'sangalkov': { sangalkov(g, it, c); break; }
       case 'sonos_arcultra': case 'sonos_era100': case 'sonos_era300': case 'sonos_five': case 'sonos_sub4': case 'sonos_submini': sonos(g, it, c || '#1d1d1d'); ref.cones = []; break;
       case 'hogtalare': case 'golvhogtalare': { B(g, w, h, d, c, 0, h / 2, 0); const cones = [];
         const n = it.type === 'golvhogtalare' ? 2 : 1;
@@ -763,6 +808,7 @@ export function createView(host, api) {
     for (const id in refs.items) { const r = refs.items[id]; if (r.target === undefined) continue;
       if ((r.curtains || r.tracks) && Math.abs(r.target - r.cur) > .002) shadowDirty = true;
       r.cur += (r.target - r.cur) * k; const v = r.cur, dev = ITEMS[r.it.type].dev;
+      if (r.hatch) { r.hatch.rotation.x = v * 1.83; shadowDirty = true; }
       if (r.light) { r.light.intensity = v * (r.power || 10); if (r.rgb) r.light.color.setRGB(...r.rgb); }
       if (r.flights) r.flights.forEach(L => L.intensity = v * (L.userData.power || 1) * (L.isSpotLight ? 40 : 7));
       if (r.fglows) r.fglows.forEach(m => m.emissiveIntensity = v * 2.2);
@@ -896,6 +942,7 @@ export function createView(host, api) {
     if (Math.hypot(e.clientX - down.x, e.clientY - down.y) > 5) { down = null; return; }
     down = null; const p = pickAt(e);
     if (W.on && (!p || p.type === 'room' || p.type === 'ground')) { walkTo(e); return; }   // gå runt: klick på golvet = gå dit
+    if (W.on && p?.type === 'item' && home().items.find(i => i.id === p.id)?.type === 'tvlucka') { api.device(p); return; }   // gå runt: klick på tv-luckan = fäll upp/ned
     if (S.mode === 'styr') { if (p) api.device(p); return; }
     if (p?.lv && p.lv !== S.level && p.type !== 'ground') { S.level = p.lv; S.sel = { type: p.type, id: p.id }; api.levelChanged?.(); return; }
     if (S.placing) { placeAt(e, p); return; }
@@ -1043,6 +1090,12 @@ export function createView(host, api) {
       const wide = Math.max(...xs) - Math.min(...xs) > Math.max(...ys) - Math.min(...ys);
       cam.fov = 65; cam.updateProjectionMatrix(); controls.minDistance = .2; controls.maxDistance = 4;
       const back = wide ? { x: Math.max(...xs) - .6, y: cy } : { x: cx, y: Math.max(...ys) - .6 };
+      // helst strax innanför rummets dörr, vänd in mot rummet (då står man inte inne i en möbel)
+      const h = home(), cen = { x: (Math.min(...xs) + Math.max(...xs)) / 2, y: (Math.min(...ys) + Math.max(...ys)) / 2 };
+      for (const o of h.openings) { if (o.kind !== 'door') continue; const w = h.walls.find(x => x.id === o.wall); if (!w) continue;
+        const L = Math.hypot(w.b.x - w.a.x, w.b.y - w.a.y) || 1, ux = (w.b.x - w.a.x) / L, uy = (w.b.y - w.a.y) / L, c0 = { x: w.a.x + ux * o.t, y: w.a.y + uy * o.t };
+        for (const sg of [1, -1]) { const p = { x: c0.x - uy * sg * .75, y: c0.y + ux * sg * .75 }; if (!inPoly(p, room.pts)) continue;
+          return startWalk(p.x, p.y, Math.atan2(-(cen.x - p.x), -(cen.y - p.y))); } }
       startWalk(back.x, back.y, wide ? Math.PI / 2 : 0); },
     topView() { const { cx, cy, size } = bounds; controls.target.set(cx, 0, cy); cam.position.set(cx, size * 1.6, cy + .01); },
   };

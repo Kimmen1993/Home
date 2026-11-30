@@ -71,6 +71,9 @@ export const ITEMS = {
   golvhogtalare:{ cat: 'media', name: 'Golvhögtalare', icon: '🔊', w: .25, d: .3, h: 1.05, color: '#1f2328', dev: 'speaker', snap: 1 },
   soundbar:    { cat: 'media', name: 'Soundbar', icon: '🎶', w: .9, d: .1, h: .07, elev: .47, color: '#1f2328', dev: 'speaker' },
   // Sonos – riktiga mått (bredd × djup × höjd). Svart #1d1d1d eller vit #f1f1ef.
+  takskiva:    { cat: 'ljus', name: 'Svävande innertak', icon: '⬜', w: 3, d: 3.9, h: .013, ceil: 1, color: '#2c393c' },
+  tvlucka:     { cat: 'media', name: 'TV-lucka i taket (65")', icon: '📺', w: 1.5, d: 1.15, h: .05, ceil: 1, color: '#2c393c', dev: 'tv' },
+  sangalkov:   { cat: 'sov', name: 'Sängalkov (platsbyggd)', icon: '🛏️', w: 3.1, d: .4, h: 2.27, color: '#2f3d40' },
   sonos_arcultra: { cat: 'media', name: 'Sonos Arc Ultra', icon: '🎶', w: 1.178, d: .11, h: .075, color: '#1d1d1d', dev: 'speaker' },
   sonos_era100: { cat: 'media', name: 'Sonos Era 100', icon: '🔊', w: .12, d: .1305, h: .1825, color: '#1d1d1d', dev: 'speaker' },
   sonos_era300: { cat: 'media', name: 'Sonos Era 300', icon: '🔊', w: .26, d: .185, h: .16, color: '#1d1d1d', dev: 'speaker' },
