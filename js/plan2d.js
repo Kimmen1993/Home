@@ -1,8 +1,8 @@
 // 2D-ritningen: rita rum/väggar, placera och dra saker, kalibrera bakgrundsbild.
 import { S, home, emit, commit, proj, addWall, addRoom, findWall, snapToWall, makeItem, makeOpening, movePoint,
-  polyArea, centroid, inPoly, wallLen, splitWalls, rebuildRooms, touchRooms, trackAt, trackProj, panelS, trackLen, curtainParts } from './store.js?v=1796078977';
-import { footShape } from './furnbridge.js?v=1796078977';
-import { ITEMS, OPENINGS } from './catalog.js?v=1796078977';
+  polyArea, centroid, inPoly, wallLen, splitWalls, rebuildRooms, touchRooms, trackAt, trackProj, panelS, trackLen, curtainParts } from './store.js?v=1797537846';
+import { footShape } from './furnbridge.js?v=1797537846';
+import { ITEMS, OPENINGS } from './catalog.js?v=1797537846';
 
 export function createPlan(canvas, ui) {
   const ctx = canvas.getContext('2d');
@@ -45,13 +45,14 @@ export function createPlan(canvas, ui) {
 
   // ---------- träff ----------
   function hitItem(p) {
-    const h = home(); const last = it => it.type === 'innertak' ? 1 : 0; const list = [...h.items].sort((a, b) => last(a) - last(b) || (b.elev + b.h) - (a.elev + a.h));
+    const h = home(); const last = it => it.type === 'innertak' ? 1 : ITEMS[it.type]?.zb ? -1 : 0; const list = [...h.items].sort((a, b) => last(a) - last(b) || (b.elev + b.h) - (a.elev + a.h));
     for (const it of list) {
       if (it.type === 'skena') { if ((it.pts || []).length > 1 && trackProj(it.pts, p).d < Math.max(.12, 8 / scale)) return it; continue; }
       const a = -it.rot * Math.PI / 180, dx = p.x - it.x, dy = p.y - it.y;
       const lx = dx * Math.cos(a) - dy * Math.sin(a), ly = dx * Math.sin(a) + dy * Math.cos(a);
       const fp = footShape(it)?.parts; if (fp) { if (fp.some(q => Math.abs(lx - q.x) <= q.w / 2 && Math.abs(ly - q.z) <= q.d / 2)) return it; continue; }
-      if (Math.abs(lx) <= Math.max(it.w, .2) / 2 && Math.abs(ly) <= Math.max(it.d, .2) / 2) return it;
+      const mn = ITEMS[it.type].zb ? 26 / scale : .2;
+      if (Math.abs(lx) <= Math.max(it.w, mn) / 2 && Math.abs(ly) <= Math.max(it.d, mn) / 2) return it;
     }
   }
   function hitOpening(p) {
@@ -121,6 +122,8 @@ export function createPlan(canvas, ui) {
       let ang = Math.atan2(uy, ux); if (ang > Math.PI / 2) ang -= Math.PI; if (ang < -Math.PI / 2) ang += Math.PI;
       ctx.save(); ctx.translate(s.x, s.y); ctx.rotate(ang); ctx.fillStyle = '#9cc8ff'; ctx.fillText(L.toFixed(2).replace('.', ',') + ' m', 0, 4); ctx.restore();
     }
+    // smarta prylar med status, och Zigbee-nätet när det är påslaget
+    ui.overlay?.(ctx, ts, scale);
     // verktygs-förhandsvisning
     if (rect) { const p0 = ts(rect.a), p1 = ts(rect.b); ctx.strokeStyle = '#ff7a2f'; ctx.lineWidth = 2; ctx.setLineDash([6, 4]);
       ctx.strokeRect(p0.x, p0.y, p1.x - p0.x, p1.y - p0.y); ctx.setLineDash([]);
@@ -204,6 +207,7 @@ export function createPlan(canvas, ui) {
   }
   function drawItem(it, sel, alpha = 1) {
     if (it.type === 'skena') return drawTrack(it, sel);
+    if (ITEMS[it.type].zb) { if (alpha < 1) ui.zbNode?.(ctx, it, ts(it), false, alpha); return; }   // smarta prylar ritas ovanpå allt i ui.overlay
     const c = ITEMS[it.type], s = ts(it);
     ctx.save(); ctx.translate(s.x, s.y); ctx.rotate(it.rot * Math.PI / 180); ctx.globalAlpha = alpha;
     const w = it.w * scale, d = it.d * scale;

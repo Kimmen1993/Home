@@ -1,23 +1,24 @@
 // Hemma – kopplar ihop ritning, 3D, panelerna och smarta hemmet.
-import { showAlts, toggleAlt, altList, activeAlts, baseHome, captureAlts, saveHooks, flushSave, syncFromStorage, STORAGE_KEY, rawHome, addLevel, levelView, S, home, emit, on, load, save, commit, undo, redo, clearHistory, template, uid, movePoint, wallLen, nameOf, polyArea, roomAt, inPoly, makeItem, wallGap, insidePoint, trackProj, trackLen, panelS, migrate, splitWalls, mergeWalls, cleanWalls, wallSides, rebuildRooms, touchRooms } from './store.js?v=1796078977';
-import { CATS, ITEMS, OPENINGS, PALETTE, FLOORS, WALLMATS, HOME_TYPES } from './catalog.js?v=1796078977';
-import { createPlan } from './plan2d.js?v=1796078977';
-import { createView } from './view3d.js?v=1796078977';
-import { createHA } from './ha.js?v=1796078977';
-import { createSync, cfgFromHash, linkFor } from './sync.js?v=1796078977';
-import { detectPlan } from './autoplan.js?v=1796078977';
-import { openFoto } from './foto.js?v=1796078977';
-import { FURN, ELFA_SYS, elfaSys } from './furniture.js?v=1796078977';
-import { furnKey, ensureFurn, syncF, furnObj } from './furnbridge.js?v=1796078977';
-import { furnPanelHtml, bindFurnPanel } from './furnpanel.js?v=1796078977';
-import { PRESETS, findPreset, FAMILIES } from './presets.js?v=1796078977';
-import { arrange, arrangeAll, groupKind, setChairs, CHAIRS } from './groups.js?v=1796078977';
-import { checkHome } from './check.js?v=1796078977';
-import { openTakStudio, takList } from './tak.js?v=1796078977';
-import { openByggStudio } from './byggstudio.js?v=1796078977';
-import { lt as ljusLt, lumen, ljusText, TYPER } from './ljus.js?v=1796078977';
-import { byggList } from './bygg.js?v=1796078977';
-import { openElfaStudio } from './elfastudio.js?v=1796078977';
+import { showAlts, toggleAlt, altList, activeAlts, baseHome, captureAlts, saveHooks, flushSave, syncFromStorage, STORAGE_KEY, rawHome, addLevel, levelView, S, home, emit, on, load, save, commit, undo, redo, clearHistory, template, uid, movePoint, wallLen, nameOf, polyArea, roomAt, inPoly, makeItem, wallGap, insidePoint, trackProj, trackLen, panelS, migrate, splitWalls, mergeWalls, cleanWalls, wallSides, rebuildRooms, touchRooms } from './store.js?v=1797537846';
+import { CATS, ITEMS, OPENINGS, PALETTE, FLOORS, WALLMATS, HOME_TYPES } from './catalog.js?v=1797537846';
+import { createPlan } from './plan2d.js?v=1797537846';
+import { createView } from './view3d.js?v=1797537846';
+import { createHA } from './ha.js?v=1797537846';
+import { createZigbee, LQI, lqiColor } from './zigbee.js?v=1797537846';
+import { createSync, cfgFromHash, linkFor } from './sync.js?v=1797537846';
+import { detectPlan } from './autoplan.js?v=1797537846';
+import { openFoto } from './foto.js?v=1797537846';
+import { FURN, ELFA_SYS, elfaSys } from './furniture.js?v=1797537846';
+import { furnKey, ensureFurn, syncF, furnObj } from './furnbridge.js?v=1797537846';
+import { furnPanelHtml, bindFurnPanel } from './furnpanel.js?v=1797537846';
+import { PRESETS, findPreset, FAMILIES } from './presets.js?v=1797537846';
+import { arrange, arrangeAll, groupKind, setChairs, CHAIRS } from './groups.js?v=1797537846';
+import { checkHome } from './check.js?v=1797537846';
+import { openTakStudio, takList } from './tak.js?v=1797537846';
+import { openByggStudio } from './byggstudio.js?v=1797537846';
+import { lt as ljusLt, lumen, ljusText, TYPER } from './ljus.js?v=1797537846';
+import { byggList } from './bygg.js?v=1797537846';
+import { openElfaStudio } from './elfastudio.js?v=1797537846';
 
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -28,7 +29,14 @@ load();
 const ui = { trackDone(t) { const n = panelsForWindows(home(), t); window.toast(n ? `🛤️ Skena klar – ${n} gardiner hängdes vid fönstren` : '🛤️ Skena klar – lägg till gardiner i panelen'); }, toast: window.toast, ptSel() { renderRight(); }, rotated(it) { const r = right.querySelector('[data-rot]'), b = right.querySelector('[data-f=rot]'); if (r) r.value = Math.round(it.rot); if (b) b.value = Math.round(it.rot); }, toolDone() { if (!S.placing && (S.tool === 'add' || S.tool === 'room')) S.tool = 'select'; renderToolbar(); renderRight(); hint(); } };
 const plan = createPlan($('#plan'), ui);
 const view = createView($('#pane3d'), { device: onDevice, toast: window.toast, toolDone: ui.toolDone, levelChanged() { renderAll(); emit('full'); }, viewChanged: st => renderVtools(st) });
-const ha = createHA({ onState: haState, onStatus: (s, msg) => { renderSide(); if (msg) window.toast(msg); if (s === 'on') { window.toast('Ansluten till Home Assistant ✔'); renderRight(); } } });
+const ha = createHA({ onState: haState, onStatus: (s, msg) => { renderSide(); if (msg) window.toast(msg); if (s === 'on') { window.toast('Ansluten till Home Assistant ✔'); renderRight(); } }, onReady: () => zb.start() });
+const zb = createZigbee({ ha, onChange: () => { plan.draw(); if (zbLive()) renderRight(); } });
+ui.overlay = (ctx, ts, scale) => zb.overlay(ctx, ts, scale, home(), S);
+ui.zbNode = (ctx, it, s, sel, alpha) => zb.drawNode(ctx, it, s, sel, { alpha });
+// Uppdatera panelen live när den visar Zigbee-saker, men inte medan man skriver i ett fält
+function zbLive() { if (document.activeElement?.closest?.('#right input, #right textarea, #right select')) return false;
+  if (S.mode === 'styr') return true; if (S.mode !== 'bygg') return false;
+  const it = S.sel?.type === 'item' && home().items.find(i => i.id === S.sel.id); return it ? !!ITEMS[it.type]?.zb : (S.zb && !S.placing); }
 const sync = createSync({
   getData: () => ({ homes: S.homes }),
   applyData(d, info) {
@@ -50,7 +58,7 @@ on((kind, id) => {
     if (it?.g) ids = arrange(h, it); else if (it?.grp) { const p = h.items.find(i => i.id === it.grp); if (p) ids = arrange(h, p); }
     updateWarns(); plan.draw(); view.syncItem(id); ids.forEach(x => view.syncItem(x)); return; }
   if (kind !== 'state' && kind !== 'sel') { arrangeAll(home()); updateWarns(); }
-  if (kind === 'state') { plan.draw(); view.states(); cancelAnimationFrame(stateT); stateT = requestAnimationFrame(() => { if (S.mode === 'styr') renderRight(); }); return; }
+  if (kind === 'state') { plan.draw(); view.states(); cancelAnimationFrame(stateT); stateT = requestAnimationFrame(() => { if (zbLive()) renderRight(); }); return; }
   if (kind === 'sel') { if (S.sel?.type !== 'room' || S.sel.id !== S.selPt?.room) S.selPt = null; plan.draw(); view.highlight(); renderRight();
     if (S.walls === 'rum' && S.sel?.type === 'room' && S.sel.id !== S.focus) { S.focus = S.sel.id; view.build(); } return; }
   plan.draw(); view.build();
@@ -91,7 +99,7 @@ $('#side').addEventListener('click', e => {
 function switchHome(id) { if (S.altSel.length) showAlts([]); S.cur = id; S.level = null; S.sel = null; S.placing = null; clearHistory(); emit('full'); view.buildNow(); view.fitCam(); plan.fit(); }
 function setMode(m) {
   if (m === 'styr' && S.altSel.length) showAlts([]);   // Styr visar alltid hemmet som det är idag
-  S.inside = false; S.mode = m; S.sel = null; S.placing = null; S.tool = 'select'; plan.cancel();
+  S.inside = false; S.mode = m; S.sel = null; S.placing = null; S.tool = 'select'; plan.cancel(); if (m === 'styr') S.zb = false;
   if (m === 'styr') { if (S.walls === 'hela') S.walls = 'halva'; S.day = false; } else { S.day = true; if (!S._seenBygg) S.view = innerWidth < 980 ? '2d' : 'split'; }
   S._seenBygg = S._seenBygg || m === 'bygg';
   renderAll(); view.build(); setTimeout(() => plan.fit(), 60);
@@ -110,6 +118,7 @@ function renderTop() {
     ${S.walls === 'hela' ? `<button class="ib ${S.ceil === true ? 'on' : ''}" data-ceil title="Innertak">🏠 Tak ${S.ceil === true ? 'på' : 'av'}</button>` : ''}
     <button class="ib ${S.inside ? 'on' : ''}" data-eye title="Stå i rummet i ögonhöjd">${S.inside ? '🚪 Gå ut' : '🧍 Gå in'}</button>
     <button class="ib" data-day>${S.day ? '☀️ Dag' : '🌙 Kväll'}</button>
+    <button class="ib ${S.zb ? 'on' : ''}" data-zb title="Visa de smarta prylarna och Zigbee-nätet på ritningen">📡 Zigbee</button>
     <button class="ib" data-cam title="Centrera">⤢</button>`;
   $('#stage').dataset.view = S.mode === 'styr' ? '3d' : S.view;
   requestAnimationFrame(() => { plan.resize(); view.resize(); });
@@ -126,7 +135,14 @@ $('#topRight').addEventListener('click', e => {
     window.toast(`🧍 Du står i ${r.name} · W A S D eller pilarna = gå · dra med musen = titta · Q/E eller mushjulet = sänk/höj · klicka på en soffa, stol eller säng = sätt dig/lägg dig · Esc = ut`); }
   if (t.hasAttribute('data-day')) { S.day = !S.day; renderTop(); view.build(); }
   if (t.hasAttribute('data-cam')) { goOut(); plan.fit(); }
+  if (t.hasAttribute('data-zb')) zbView(!S.zb);
 });
+function zbView(onOff) {
+  S.zb = onOff;
+  if (onOff) { if (S.mode !== 'bygg') setMode('bygg'); goOut(); S.view = innerWidth < 980 ? '2d' : S.view === '3d' ? '2d' : S.view; S.sel = null; S.placing = null; S.tool = 'select';
+    if (!zb.map && ha.ok) zb.scan(); }
+  renderTop(); renderToolbar(); renderRight(); plan.draw(); requestAnimationFrame(() => plan.fit());
+}
 const TOOLS = [['select', '✋', 'Välj'], ['room', '⬜', 'Rum'], ['wall', '🧱', 'Vägg']];
 const MORE = [['divider', '✂️', 'Dela ett rum'], ['bild', '🖼️', 'Planritning som bild']];
 function renderToolbar() {
@@ -202,7 +218,7 @@ function warnPanel() {
 }
 $('#right').addEventListener('click', e => { const b = e.target.closest('[data-wsel]'); if (!b) return; S.showWarns = false; S.sel = { type: 'item', id: b.dataset.wsel }; emit('sel'); });
 function renderRight() {
-  const el = $('#right'); if (S.showWarns && !S.sel && S.mode === 'bygg' && !S.placing && S.tool === 'select') { el.innerHTML = warnPanel(); return; } if (S.sel) S.showWarns = false; if (S.sel?.type !== 'item') { const sb = document.querySelector('.selbar'); if (sb) sb.hidden = true; }
+  const el = $('#right'); if (S.zb && S.mode === 'bygg' && !S.sel && !S.placing && S.tool === 'select') { el.innerHTML = zbPanel(); return; } if (S.showWarns && !S.sel && S.mode === 'bygg' && !S.placing && S.tool === 'select') { el.innerHTML = warnPanel(); return; } if (S.sel) S.showWarns = false; if (S.sel?.type !== 'item') { const sb = document.querySelector('.selbar'); if (sb) sb.hidden = true; }
   if (S.mode === 'styr') { el.innerHTML = controlPanel(); return; }
   if (S.tool === 'bild') { el.innerHTML = bgPanel(); return; }
   if (S.tool === 'add' || S.placing) { el.innerHTML = catalogPanel(); return; }
@@ -289,6 +305,7 @@ function groupPanel(it) {
 }
 function itemPanel(it) {
   const c = ITEMS[it.type];
+  if (c.zb) return zbItemPanel(it);
   if (furnKey(it)) { ensureFurn(it); const f = furnObj(it);
     return `<h2>${c.icon} ${esc(it.family || it.name || c.name)}</h2>
     <div class="btns"><button class="btn" data-act="rot-90" title="Vrid">⟲</button><button class="btn" data-act="rot90" title="Vrid">⟳</button><button class="btn" data-act="dup">⧉ Kopiera</button><button class="btn danger" data-act="del">🗑</button></div>
@@ -440,6 +457,7 @@ function controlPanel() {
     ${blinds.length || curtains.length || tpanels.length ? `<div class="card"><h3>🪟 GARDINER</h3>${tpanels.map(({ it, p, k }) => { const o = h.openings.find(x => x.id === p.window); return `<div class="row" data-dev="panel:${it.id}:${p.id}"><div class="l"><span>🧵 ${esc(p.name || (o ? nameOf(h, o) : 'Gardin ' + (k + 1)))}</span><em>${esc(p.entity || 'Demo – ej kopplad')}</em></div><span class="pill ${(p.pos || 0) > .5 ? 'bad' : 'ok'}">${(p.pos || 0) > .5 ? 'Fördragen' : 'Ifrån'}</span></div><input type="range" min="0" max="100" value="${Math.round((p.pos || 0) * 100)}" data-tpos="${it.id}:${p.id}">${q3('panel:' + it.id + ':' + p.id, p.pos || 0)}`; }).join('')}${curtains.map(i => `<div class="row" data-dev="item:${i.id}"><div class="l"><span>${esc(nameOf(h, i))}</span><em>${esc(src(i))}</em></div><span class="pill ${curtainPos(i) > .5 ? 'bad' : 'ok'}">${curtainPos(i) > .5 ? 'Fördragna' : 'Ifrån'}</span></div><input type="range" min="0" max="100" value="${Math.round(curtainPos(i) * 100)}" data-cpos="${i.id}">${q3('item:' + i.id, curtainPos(i))}`).join('')}${blinds.map(o => `<div class="row" data-dev="blind:${o.id}"><div class="l"><span>${esc(nameOf(h, o))}</span><em>${o.blind === 'persienn' ? 'Persienn' : 'Rullgardin'} · ${esc(o.blindEntity || 'Demo')}</em></div><span class="pill ${o.state.blind > .5 ? 'bad' : 'ok'}">${o.state.blind > .5 ? 'Nere' : 'Uppe'}</span></div>
       <input type="range" min="0" max="100" value="${Math.round(o.state.blind * 100)}" data-blind="${o.id}">`).join('')}</div>` : ''}
     ${media.length ? `<div class="card"><h3>🎵 MEDIA</h3>${media.map(i => `<div class="row" data-dev="item:${i.id}"><div class="l"><span>${ITEMS[i.type].icon} ${esc(nameOf(h, i))}</span><em>${esc(src(i))}</em></div><span class="sw ${i.state?.on ? 'on' : ''}"></span></div>`).join('')}</div>` : ''}
+    ${smartCard(h)}
     <p class="note">Koppla till riktiga prylar: välj en sak under ✏️ Bygg och skriv in dess namn i Home Assistant.</p>`;
 }
 
@@ -455,6 +473,105 @@ function lightGroups(h, lights, src) {
 
 // ---------- panel-händelser ----------
 const right = $('#right');
+// ---------- smarta prylar och Zigbee-nätet ----------
+const m1 = v => v.toFixed(1).replace('.', ',') + ' m';
+const pillCls = st => st.cls === 'bad' ? 'bad' : st.cls === 'ok' ? 'ok' : '';
+function smartCard(h) {
+  const list = h.items.filter(i => ITEMS[i.type].zb && ITEMS[i.type].zb !== 'koord'); if (!list.length) return '';
+  return `<div class="card"><h3>📡 SENSORER & UTTAG</h3>${list.map(i => { const st = zb.status(i), r = roomAt(h, i);
+    return `<div class="row" data-dev="item:${i.id}"><div class="l"><span>${ITEMS[i.type].icon} ${esc(i.name || ITEMS[i.type].name)}</span><em>${esc(r ? r.name : '')}</em></div><span class="pill ${pillCls(st)}">${esc(st.txt)}</span></div>`; }).join('')}</div>`;
+}
+const lqiPill = (q, pre = '') => `<span class="pill" style="background:${lqiColor(q)};color:#10151b;font-weight:700">${pre}${q}</span>`;
+function zbPath(row) {
+  if (!row) return '';
+  if (row.type === 'EndDevice') {
+    if (!zb.map) return '<p class="note">Ingen nätkarta än. Klicka på 📡 Zigbee och sedan Skanna nätet.</p>';
+    if (!row.parent) return '<p class="note">⚠️ Syns inte i nätkartan. Den kan ha tappat kontakten – skanna igen om en stund.</p>';
+    return `<div class="row"><div class="l"><span>Pratar via ${esc(row.parent.coord ? 'koordinatorn' : row.parent.name)}</span><em>${row.parentDist != null ? m1(row.parentDist) + ' bort på ritningen · ' : ''}signal ${esc(lqiTxt(row.parent.lqi))}</em></div>${lqiPill(row.parent.lqi, 'LQI ')}</div>
+      ${row.better ? `<p class="note">💡 ${esc(row.better.name)} sitter närmare (${m1(row.better.d)} mot ${m1(row.parentDist)}). Vill du att den ska gå via uttaget: para om den med <b>Tillåt parning via ${esc(row.better.name)}</b> i Zigbee2MQTT och håll den nära uttaget.</p>` : ''}`;
+  }
+  if (row.type === 'Router') {
+    if (!zb.map) return '<p class="note">Ingen nätkarta än. Klicka på 📡 Zigbee och sedan Skanna nätet.</p>';
+    return row.mesh?.length ? `<p class="note" style="margin:6px 0 2px">Hör de här direkt:</p>${row.mesh.map(n => `<div class="row"><div class="l"><span>${esc(n.coord ? 'Koordinatorn' : n.name)}</span></div>${lqiPill(n.lqi)}</div>`).join('')}` : '<p class="note">⚠️ Hörs inte av någon i nätkartan.</p>';
+  }
+  return '';
+}
+const lqiTxt = q => (LQI.find(([min]) => q >= min) || LQI[3])[2].toLowerCase();
+// närmaste fönster (eller glasdörr) inom 2 m från en pryl
+function nearWindow(h, it) {
+  return h.openings.filter(o => o.kind === 'window' || o.glass).map(o => { const w = h.walls.find(x => x.id === o.wall); if (!w) return null;
+    const L = wallLen(w), c = { x: w.a.x + (w.b.x - w.a.x) / L * o.t, y: w.a.y + (w.b.y - w.a.y) / L * o.t }; return { o, d: Math.hypot(c.x - it.x, c.y - it.y) }; })
+    .filter(x => x && x.d < 2).sort((a, b) => a.d - b.d)[0]?.o;
+}
+function coverHtml(h, it) {
+  const e = it.entity?.startsWith('cover.') ? it.entity : ''; if (!e) return '';
+  const s = ha.state(e), pos = s?.attributes?.current_position, win = nearWindow(h, it);
+  return `${pos != null ? `<label class="f">Rullgardinen: ${pos} % uppe<input type="range" min="0" max="100" value="${pos}" data-zbcover="${esc(e)}"></label>
+    <div class="btns"><button class="btn" data-zbcov="${esc(e)}|100">⬆ Upp</button><button class="btn" data-zbcov="${esc(e)}|0">⬇ Ner</button></div>` : ''}
+    ${win ? (win.blindEntity === e ? `<p class="note">🪟 Kopplad till ${esc(nameOf(h, win))}. 3D visar exakt hur långt den är nere.</p>`
+      : `<div class="btns"><button class="btn acc" data-zbwin="${it.id}|${win.id}">🪟 Koppla till ${esc(nameOf(h, win))}</button></div><p class="note">Då visar fönstret i 3D exakt hur långt rullgardinen är nere, och du kan styra den där.</p>`) : ''}`;
+}
+function zbItemPanel(it) {
+  const c = ITEMS[it.type], st = zb.status(it), devs = zb.devices.filter(d => !d.disabled), row = it.zb && zb.report(home()).find(r => r.ie === it.zb), rd = zb.readings(it);
+  return `<h2>${c.icon} ${esc(it.name || c.name)}</h2>
+    <div class="card"><div class="row"><div class="l"><span>Just nu</span><em>${esc(c.name)}${row?.model ? ' · ' + esc(row.model) : ''}</em></div><span class="pill ${pillCls(st)}">${esc(st.txt)}</span></div>
+      ${rd.map(([n, v, e]) => `<div class="row" title="${esc(e)}"><div class="l"><span>${esc(n)}</span></div><span class="note">${esc(v)}</span></div>`).join('')}
+      ${zbPath(row)}</div>
+    ${coverHtml(home(), it)}
+    ${c.zb === 'uttag' && linked(it.entity) ? `<div class="btns"><button class="btn acc" data-zbtoggle="${it.id}">${ha.state(it.entity)?.state === 'on' ? 'Stäng av uttaget' : 'Slå på uttaget'}</button></div>` : ''}
+    ${field('Namn (valfritt)', 'name', it.name, 'text')}
+    <label class="f">Prylen i Zigbee2MQTT<select data-zbsel><option value="">– välj –</option>${devs.map(d => `<option value="${esc(d.ieee_address)}" ${d.ieee_address === it.zb ? 'selected' : ''}>${esc(d.type === 'Coordinator' ? 'Koordinatorn' : d.friendly_name)}</option>`).join('')}</select></label>
+    ${!devs.length ? `<p class="note">${ha.ok ? 'Väntar på listan från Zigbee2MQTT…' : 'Anslut till Home Assistant (vänstermenyn) för att välja bland dina prylar.'}</p>` : ''}
+    <label class="f">Koppling i Home Assistant<input data-f="entity" data-u="text" list="ents" value="${esc(it.entity)}" placeholder="fylls i när du väljer prylen ovan"></label>
+    ${field('Över golvet (cm)', 'elev', it.elev)}
+    <div class="btns" style="margin-top:14px"><button class="btn" data-zbview>📡 Visa Zigbee-nätet</button><button class="btn danger" data-act="del">🗑 Ta bort</button></div>`;
+}
+function zbPanel() {
+  const h = home(), rows = zb.report(h), m = zb.map, co = zb.coordinator(), coPlaced = co && h.items.some(i => i.zb === co.ieee_address);
+  const when = m ? new Date(m.time).toLocaleString('sv-SE', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '';
+  const place = (ie, label = '📍 Placera') => `<button class="btn" data-zbplace="${esc(ie)}" style="padding:4px 9px;font-size:12px">${label}</button>`;
+  const end = rows.filter(r => r.type === 'EndDevice'), rout = rows.filter(r => r.type === 'Router');
+  const rowHtml = r => {
+    const right = r.type === 'EndDevice' ? (r.parent ? `<span class="note" style="flex:none;margin-right:6px">→ ${esc(r.parent.coord ? 'Koordinatorn' : r.parent.name)}</span>${lqiPill(r.parent.lqi)}` : m ? '<span class="pill bad">Syns inte</span>' : '')
+      : (r.mesh?.length ? lqiPill(Math.max(...r.mesh.map(n => n.lqi)), 'bäst ') : m ? '<span class="pill bad">Hörs inte</span>' : '');
+    const st = r.it ? zb.status(r.it) : null;
+    return `<div class="row" ${r.it ? `data-zbgo="${r.it.id}" style="cursor:pointer"` : ''}><div class="l"><span>${esc(r.name)}</span><em>${st ? esc(st.txt) : 'Inte placerad'}${r.model ? ' · ' + esc(r.model) : ''}</em></div>${r.it ? right : place(r.ie)}</div>
+      ${r.it && r.better ? `<p class="note" style="margin:-2px 0 8px">💡 ${esc(r.better.name)} sitter närmare (${m1(r.better.d)} mot ${m1(r.parentDist)}).</p>` : ''}`;
+  };
+  return `<h2>📡 Zigbee-nätet</h2>
+    ${!ha.ok ? `<p class="note">Anslut till Home Assistant först.</p><div class="btns"><button class="btn acc" data-zbha>Anslut Home Assistant</button></div>` : `
+    <div class="btns"><button class="btn acc" data-zbscan ${zb.scanning ? 'disabled' : ''}>${zb.scanning ? '⏳ Skannar… (upp till en minut)' : '🔄 Skanna nätet'}</button></div>
+    <p class="note">${m ? `Nätkarta från ${esc(when)}.` : 'Ingen nätkarta än.'}${zb.error ? ` <b style="color:var(--bad)">${esc(zb.error)}</b>` : ''}</p>`}
+    ${co && !coPlaced ? `<div class="row"><div class="l"><span>📡 Koordinatorn</span><em>Placera den först, så går linjerna dit</em></div>${place(co.ieee_address)}</div>` : ''}
+    ${end.length ? `<div class="card"><h3>🔋 BATTERIPRYLAR</h3>${end.map(rowHtml).join('')}</div>` : ''}
+    ${rout.length ? `<div class="card"><h3>🔌 UTTAG (ROUTRAR)</h3>${rout.map(rowHtml).join('')}</div>` : ''}
+    ${!rows.length && ha.ok ? `<p class="note">${zb.error ? '' : 'Väntar på listan från Zigbee2MQTT…'}</p>` : ''}
+    <div class="card"><h3>SÅ LÄSER DU KARTAN</h3>
+      <div class="note" style="line-height:1.7">
+      <b>Tjock linje med pil</b> = batteriprylen pratar via den som pilen pekar på.<br>
+      <b>Streckad linje</b> = uttag och koordinator som hör varandra.<br>
+      Siffran är signalen (LQI 0–255): ${LQI.map(([min, col, t]) => `<span style="color:${col}">■</span> ${t}${min ? ' ' + min + '+' : ''}`).join(' · ')}<br>
+      Ring runt prylen: <span style="color:#b38cff">●</span> koordinator · <span style="color:#5aa9ff">●</span> uttag · <span style="color:#9aa4ad">●</span> batteripryl<br>
+      Batteriprylar byter inte väg av sig själva så länge signalen räcker. Vill du att en ska gå via ett uttag: para om den med <b>Tillåt parning via …</b> och välj uttaget i Zigbee2MQTT.</div></div>`;
+}
+right.addEventListener('click', e => {
+  const b = e.target.closest('[data-zbscan],[data-zbplace],[data-zbgo],[data-zbview],[data-zbtoggle],[data-zbha],[data-zbcov],[data-zbwin]'); if (!b) return; e.stopPropagation();
+  if (b.dataset.zbcov) { const [ent, v] = b.dataset.zbcov.split('|'); ha.call('cover', 'set_cover_position', { entity_id: ent, position: +v }); return; }
+  if (b.dataset.zbwin) { const [iid, oid] = b.dataset.zbwin.split('|'), h = home(), it = h.items.find(i => i.id === iid), o = h.openings.find(x => x.id === oid); if (!it || !o) return;
+    commit(); if (!o.blind || o.blind === 'none') o.blind = 'rullgardin'; o.blindEntity = it.entity; const st = ha.state(it.entity); if (st) haState(it.entity, st); emit('full'); window.toast('🪟 Rullgardinen är kopplad till fönstret'); return; }
+  if (b.hasAttribute('data-zbscan')) { zb.scan(); return; }
+  if (b.hasAttribute('data-zbha')) { haDialog(); return; }
+  if (b.hasAttribute('data-zbview')) { zbView(true); return; }
+  if (b.dataset.zbgo) { S.sel = { type: 'item', id: b.dataset.zbgo }; emit('sel'); return; }
+  if (b.dataset.zbtoggle) { const it = home().items.find(i => i.id === b.dataset.zbtoggle); if (it && linked(it.entity)) ha.call('switch', 'toggle', { entity_id: it.entity }); return; }
+  if (b.dataset.zbplace) { const d = zb.devices.find(x => x.ieee_address === b.dataset.zbplace); if (!d) return; const key = zb.kindFor(d), name = d.type === 'Coordinator' ? 'Koordinator' : d.friendly_name;
+    S.placing = { kind: 'item', key, extra: { zb: d.ieee_address, name, entity: zb.primary(d.ieee_address, key) } }; S.tool = 'add'; renderRight(); renderToolbar(); hint(); window.toast(`👆 Klicka på ritningen där ${name} sitter`); }
+}, true);
+right.addEventListener('change', e => { const r = e.target.closest('[data-zbcover]'); if (r) ha.call('cover', 'set_cover_position', { entity_id: r.dataset.zbcover, position: +r.value }); });
+right.addEventListener('change', e => { const s = e.target.closest('[data-zbsel]'); if (!s) return; const it = selected(); if (!it) return;
+  commit(); const d = zb.devices.find(x => x.ieee_address === s.value); it.zb = s.value || '';
+  if (d) { const k = zb.kindFor(d); if (ITEMS[k] && it.type !== k) it.type = k; if (!it.name) it.name = d.type === 'Coordinator' ? 'Koordinator' : d.friendly_name; const p = zb.primary(d.ieee_address, k); if (p) it.entity = p; }
+  emit('full'); });
 // ---------- möbelpanelen (samma som i demon) ----------
 bindFurnPanel(right, {
   item: () => { const it = selected(); return S.sel?.type === 'item' && it && furnKey(it) ? furnObj(it) : null; },
@@ -744,6 +861,8 @@ function blindSet(o, v) {
 function onDevice(p) {
   const raw = home().__raw, L = raw.levels.find(l => l.id === p.lv) || home().__level, h = levelView(raw, L);
   if (p.type === 'item') { const it = h.items.find(i => i.id === p.id); if (!it) return; const dev = ITEMS[it.type].dev;
+    if (ITEMS[it.type].zb) { if (ITEMS[it.type].zb === 'uttag' && linked(it.entity) && dom(it.entity) === 'switch') ha.call('switch', 'toggle', { entity_id: it.entity });
+      else window.toast(`${ITEMS[it.type].icon} ${it.name || ITEMS[it.type].name}: ${zb.status(it).txt}`); return; }
     if (dev === 'light') lightSet(it, !it.state.on, it.state.bri ?? .8); else if (dev === 'curtain') curtainSet(it, cycle3(curtainPos(it))); else if (dev) mediaSet(it, !it.state.on);
     else { const r = roomAt(h, it); if (r) roomLights(r, h); }
     if (S.mode === 'bygg') renderRight(); return; }
@@ -785,6 +904,7 @@ function haState(entity, st) {
     if (o.entity === entity) { hit = true; const d = dom(entity); o.state.open = d === 'cover' ? pos() / 100 : d === 'lock' ? (st.state === 'unlocked' ? 1 : 0) : (st.state === 'on' ? 1 : 0); }
     if (o.blindEntity === entity) { hit = true; o.state.blind = 1 - pos() / 100; }
   }
+  if (!hit && (zb.isZbEntity(entity) || h.items.some(i => i.entity === entity && ITEMS[i.type]?.zb))) hit = true;
   if (hit) emit('state');
 }
 
@@ -811,7 +931,7 @@ function haDialog() {
     <div class="steps"><div><b>1</b>Ha Home Assistant igång hemma (t.ex. Home Assistant Green)</div>
     <div><b>2</b>Lägg in Apple Home, Homey, Hue, Sonos m.m. i Home Assistant</div>
     <div><b>3</b>Profil → Säkerhet → skapa en "långlivad token" och klistra in här</div></div>
-    <label class="f">Adress<input id="haUrl" value="${esc(S.ha.url)}" placeholder="https://xxxx.ui.nabu.casa  eller  http://homeassistant.local:8123"></label>
+    <label class="f">Adress<input id="haUrl" value="${esc(S.ha.url)}" placeholder="http://192.168.0.94  eller  https://xxxx.ui.nabu.casa"></label>
     <label class="f">Token<textarea id="haTok" rows="3" placeholder="eyJ0eXAiOiJKV1Qi...">${esc(S.ha.token)}</textarea></label>
     <p class="note">Token sparas bara i den här webbläsaren. Status: <span class="dot ${ha.status}"></span> ${{ on: 'Ansluten', off: 'Inte ansluten', error: 'Fel', connecting: 'Ansluter…' }[ha.status]}</p>
     <div class="btns"><button class="btn" data-close>Stäng</button>${S.ha.url ? '<button class="btn danger" id="haOff">Koppla från</button>' : ''}<button class="btn acc" id="haGo">Anslut</button></div>`);

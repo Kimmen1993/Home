@@ -12,6 +12,7 @@ export const CATS = [
   ['el', 'El', '🔌'],
   ['ute', 'Utomhus', '🌳'],
   ['trappor', 'Trappor', '🪜'],
+  ['smart', 'Smarta prylar', '📡'],
 ];
 
 export const OPENINGS = {
@@ -115,6 +116,15 @@ export const ITEMS = {
   staket:      { cat: 'ute', name: 'Staket', icon: '🚧', w: 3, d: .06, h: 1.0, color: '#b4844f' },
   utesoffa:    { cat: 'ute', name: 'Utesoffa', icon: '🛋️', w: 2.0, d: .8, h: .7, color: '#7a6a58' },
   grill:       { cat: 'ute', name: 'Grill', icon: '🍖', w: .7, d: .5, h: 1.05, color: '#1f2328' },
+  // Smarta prylar (Zigbee). zb = sorten. it.zb = prylens IEEE-adress i Zigbee2MQTT, it.entity = huvudentiteten i Home Assistant.
+  zb_koord:    { cat: 'smart', name: 'Zigbee-koordinator', icon: '📡', w: .1, d: .08, h: .03, elev: .8, color: '#1f2328', zb: 'koord' },
+  zb_uttag:    { cat: 'smart', name: 'Smart uttag (router)', icon: '🔌', w: .06, d: .08, h: .06, elev: .25, color: '#f6f6f3', zb: 'uttag', snap: 1 },
+  zb_dorr:     { cat: 'smart', name: 'Dörr-/fönstergivare', icon: '🧲', w: .04, d: .02, h: .07, elev: 2.0, color: '#f6f6f3', zb: 'givare', snap: 1 },
+  zb_rorelse:  { cat: 'smart', name: 'Rörelsegivare', icon: '👁️', w: .04, d: .04, h: .04, elev: 2.0, color: '#f6f6f3', zb: 'givare' },
+  zb_temp:     { cat: 'smart', name: 'Temperaturgivare', icon: '🌡️', w: .05, d: .02, h: .05, elev: 1.0, color: '#f6f6f3', zb: 'givare' },
+  zb_motor:    { cat: 'smart', name: 'Rullgardinsmotor', icon: '⚙️', w: .05, d: .05, h: .1, elev: 2.0, color: '#f6f6f3', zb: 'givare', snap: 1 },
+  zb_knapp:    { cat: 'smart', name: 'Trådlös knapp', icon: '🔘', w: .05, d: .02, h: .05, elev: 1.0, color: '#f6f6f3', zb: 'givare', snap: 1 },
+  zb_pryl:     { cat: 'smart', name: 'Annan Zigbee-pryl', icon: '📟', w: .05, d: .05, h: .05, elev: 1.0, color: '#f6f6f3', zb: 'givare' },
   bil:         { cat: 'ute', name: 'Bil', icon: '🚗', w: 1.85, d: 4.6, h: 1.45, color: '#2c3e50' },
 };
 

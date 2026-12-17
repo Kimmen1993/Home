@@ -10,6 +10,14 @@ Rita ditt hem i 2D och 3D – och styr det smarta hemmet från samma ställe.
 Kör: valfri statisk webbserver, t.ex. `python3 -m http.server` och öppna http://localhost:8000. Ingen byggprocess; Three.js laddas från CDN.
 Data sparas i webbläsaren (localStorage) och kan sparas/öppnas som fil.
 
+## Smarta prylar och Zigbee-nätet
+
+- Under **Lägg till → 📡 Smarta prylar** finns koordinator, uttag, dörr-/fönstergivare, rörelsegivare, temperaturgivare, rullgardinsmotor och knapp. På ritningen visas varje pryl som en ring med sin status live från Home Assistant (till exempel Stängd, 4,3 °C eller På · 12 W).
+- **📡 Zigbee** uppe till höger visar nätet på ritningen. En tjock pil går från varje batteripryl till den pryl den pratar via, med signalen (LQI) i färg. Streckade linjer visar uttag och koordinator som hör varandra. Panelen listar alla prylar. **📍 Placera** sätter en pryl som saknar plats på kartan och kopplar den till rätt entitet.
+- **🔄 Skanna nätet** frågar Zigbee2MQTT efter en ny nätkarta (`zigbee2mqtt/bridge/request/networkmap`). Allt går genom Home Assistant: MQTT via WebSocket (`mqtt/subscribe` och `mqtt.publish`). Därför måste nyckeln skapas med ett administratörskonto. Den senaste kartan sparas i webbläsaren.
+- En rullgardinsmotor kan kopplas till sitt fönster. Då visar 3D exakt hur långt gardinen är nere.
+- Home Assistant på `http://` fungerar bara när Hemma också körs på `http://`, till exempel http://localhost:8000 på Macen.
+
 ## Gå runt i hemmet
 
 Klicka på ett rum och sedan på **🧍 Gå in** uppe till höger. Du står då i rummet i ögonhöjd.
